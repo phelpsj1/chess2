@@ -8,6 +8,8 @@ import { ArmyList } from "./DraftScreen";
 import { COLOR_NAME, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
+import type { MarkColor } from "./marks";
+import { useMarks } from "./useMarks";
 import { useStartAtTop } from "./useStartAtTop";
 import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
 
@@ -32,6 +34,19 @@ const DANGER = fill("rgb(200 48 48 / 0.45)");
 const PICKABLE = fill("rgb(20 130 110 / 0.55)");
 const MOVE_DOT = "radial-gradient(circle, rgb(16 60 52 / 0.55) 21%, transparent 23%)";
 const CAPTURE_RING = "radial-gradient(circle, transparent 60%, rgb(16 60 52 / 0.6) 62%)";
+
+const TILE_MARK: Record<MarkColor, string> = {
+  red: fill("rgb(235 97 80 / 0.8)"),
+  yellow: fill("rgb(255 170 0 / 0.8)"),
+  green: fill("rgb(120 170 60 / 0.8)"),
+  blue: fill("rgb(82 160 220 / 0.8)"),
+};
+const ARROW: Record<MarkColor, string> = {
+  red: "#e0402f",
+  yellow: "#ff9f00",
+  green: "#5f9a1c",
+  blue: "#2f8fd8",
+};
 
 interface Props {
   state: GameState;
@@ -68,6 +83,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
     !past && result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
+  const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
 
   function select(square: Square | null) {
     setSelected(square);
@@ -101,6 +117,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   }
 
   function clickSquare(square: Square) {
+    clear();
     if (!canAct) return;
     if (state.pending) {
       const pick = actions.find((a) => a.type === "chooseReviveTile" && a.tile === square);
@@ -151,9 +168,18 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
     paint(blastArea(unconfirmed.from, radiusOf(state, unconfirmed.from)!), DANGER);
   }
   paint(touched(shown.lastMove), LAST);
+  for (const [name, color] of Object.entries(marks.tiles)) {
+    (layers[name] ??= []).unshift(TILE_MARK[color]);
+  }
   const squareStyles: Record<string, CSSProperties> = Object.fromEntries(
     Object.entries(layers).map(([name, images]) => [name, { backgroundImage: images.join(", ") }]),
   );
+
+  // An arrow being drawn over one already there stands in for it
+  const arrows = [
+    ...marks.arrows.filter((arrow) => arrow.from !== preview?.from || arrow.to !== preview.to),
+    ...(preview ? [preview] : []),
+  ].map(({ from, to, color }) => ({ startSquare: from, endSquare: to, color: ARROW[color] }));
 
   const position: PositionDataType = {};
   shown.board.forEach((piece, square) => {
@@ -164,7 +190,12 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
     <main className="mx-auto grid max-w-6xl gap-x-6 gap-y-2 px-4 py-2 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] wide:grid-rows-[auto_1fr] lg:gap-y-5 lg:py-8 short:grid-cols-[auto_minmax(0,1fr)] short:py-1">
       <div className="row-start-2 mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0 wide:row-span-2 wide:row-start-1 short:w-[calc(100dvh-5rem)] short:max-w-[60vw]">
         <DeadPieces state={shown} color={far} />
-        <div data-testid="board" className="relative mb-4 select-none">
+        <div
+          data-testid="board"
+          className="relative mb-4 select-none"
+          onContextMenu={(event) => event.preventDefault()}
+          {...handlers}
+        >
           <Coordinates near={near} />
           <Chessboard
             options={{
@@ -176,16 +207,22 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
               lightSquareStyle: { backgroundColor: "#e6ebe4" },
               darkSquareStyle: { backgroundColor: "#7f9c8f" },
               showNotation: false,
-              allowDrawingArrows: false,
+              allowDrawingArrows: false, // useMarks does it, so it works by touch and marks tiles too
+              arrows,
               canDragPiece: ({ square }) =>
                 square !== null && canAct && !state.pending &&
                 state.board[fromName(square)]?.color === state.turn,
-              onPieceDrag: ({ square }) => square && select(fromName(square)),
+              onPieceDrag: ({ square }) => {
+                clear();
+                if (square) select(fromName(square));
+              },
               onPieceDrop: ({ sourceSquare, targetSquare }) =>
                 targetSquare !== null && tryMove(fromName(sourceSquare), fromName(targetSquare)),
               onSquareClick: ({ square }) => clickSquare(fromName(square)),
             }}
           />
+          {/* Keeps presses from moving pieces or scrolling the page. */}
+          {drawing && <div className="absolute inset-0 z-30 cursor-crosshair touch-none" />}
         </div>
         <DeadPieces state={shown} color={near} />
       </div>
@@ -198,7 +235,14 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
         </div>
 
         <div className="space-y-5 wide:col-start-2">
-        {canAct && <ActionPanel
+        {drawing && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="w-full">Tap a tile to mark it, or drag to draw an arrow. Only you see this.</p>
+            <button className="btn-primary" onClick={() => setDrawing(false)}>Done</button>
+            <button className="btn" onClick={clear}>Clear</button>
+          </div>
+        )}
+        {canAct && !drawing && <ActionPanel
           state={state}
           selected={selected}
           swapping={swapping}
@@ -213,7 +257,16 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
         />}
 
         {record && (
-          <MoveHistory turns={record.turns} at={past ? lookingAt : turnCount} onGo={look} />
+          <MoveHistory
+            turns={record.turns}
+            at={past ? lookingAt : turnCount}
+            onGo={look}
+            drawing={drawing}
+            onDraw={() => {
+              select(null);
+              setDrawing(!drawing);
+            }}
+          />
         )}
         {past && (
           <div className="flex flex-wrap items-center justify-between gap-2">

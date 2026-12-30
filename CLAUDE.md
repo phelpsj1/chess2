@@ -42,6 +42,8 @@ Pawns need a flag for "original and never moved", because rank alone does not de
 
 The move list and arrows replay `log` in the browser (`src/components/moveRecord.ts`). Looking back is view only and never changes the game.
 
+Players can draw arrows and mark tiles (`src/components/useMarks.ts`), by right mouse button or the pencil button. Marks are private: they stay in the browser and are never sent to the server.
+
 ## Testing
 
 - Every variant needs tests for the power, its limits and its effect on check.

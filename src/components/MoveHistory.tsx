@@ -10,10 +10,13 @@ interface Props {
   /** How many turns have been played in the position on the board. 0 is the start. */
   at: number;
   onGo: (at: number) => void;
+  /** Whether presses on the board draw marks instead of moving pieces. */
+  drawing: boolean;
+  onDraw: () => void;
 }
 
 /** The list of moves, with buttons to step through them. Looking back never undoes a move. */
-export function MoveHistory({ turns, at, onGo }: Props) {
+export function MoveHistory({ turns, at, onGo, drawing, onDraw }: Props) {
   const [playing, setPlaying] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const atStart = at === 0;
@@ -100,7 +103,7 @@ export function MoveHistory({ turns, at, onGo }: Props) {
           </li>
         ))}
       </ol>
-      <div className="grid grid-cols-5 gap-1.5 border-b border-line p-1.5 lg:border-t lg:border-b-0">
+      <div className="grid grid-cols-6 gap-1.5 border-b border-line p-1.5 lg:border-t lg:border-b-0">
         <Control label="Go to the start" disabled={atStart} onClick={() => go(0)}>
           <path d="M6 5v14M18 5l-7 7 7 7" />
         </Control>
@@ -120,14 +123,18 @@ export function MoveHistory({ turns, at, onGo }: Props) {
         <Control label="Go to the latest move" disabled={atEnd} onClick={() => go(turns.length)}>
           <path d="M6 5l7 7-7 7M18 5v14" />
         </Control>
+        <Control label="Draw on the board" pressed={drawing} onClick={onDraw}>
+          <path d="M4 20l1-5L16 4l4 4L9 19z" strokeWidth="2.5" />
+        </Control>
       </div>
     </section>
   );
 }
 
-function Control({ label, disabled, onClick, children }: {
+function Control({ label, disabled, pressed, onClick, children }: {
   label: string;
-  disabled: boolean;
+  disabled?: boolean;
+  pressed?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -136,8 +143,9 @@ function Control({ label, disabled, onClick, children }: {
       aria-label={label}
       title={label}
       disabled={disabled}
+      aria-pressed={pressed}
       onClick={onClick}
-      className="btn flex h-11 items-center justify-center px-0! py-0! disabled:cursor-default"
+      className={`${pressed ? "btn-primary" : "btn"} flex h-11 items-center justify-center px-0! py-0! disabled:cursor-default`}
     >
       <svg
         aria-hidden
