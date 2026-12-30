@@ -47,6 +47,39 @@ describe("new game limit", () => {
   });
 });
 
+describe("players coming through the Cloudflare Worker", () => {
+  const CLOUDFLARE = "172.70.0.1";
+  const through = (player: string, secret: string) => {
+    const request = from(CLOUDFLARE);
+    request.headers.set("x-player-address", player);
+    request.headers.set("x-proxy-secret", secret);
+    return request;
+  };
+  const useUp = async (store: Store, request: () => Request) => {
+    for (let i = 0; i < GAMES_PER_HOUR; i++) await limitNewGames(store, request(), 0);
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("are counted by their own address", async () => {
+    vi.stubEnv("PROXY_SECRET", "right");
+    const store = memoryStore();
+    await useUp(store, () => through("203.0.113.1", "right"));
+    await expect(limitNewGames(store, through("203.0.113.1", "right"), 0)).rejects.toThrow("Too many");
+    await expect(limitNewGames(store, through("203.0.113.2", "right"), 0)).resolves.toBeUndefined();
+  });
+
+  it.each([["the wrong secret", "right"], ["no secret set on the server", ""]])(
+    "cannot claim another address with %s",
+    async (_name, secret) => {
+      vi.stubEnv("PROXY_SECRET", secret);
+      const store = memoryStore();
+      let i = 0;
+      await useUp(store, () => through(`203.0.113.${i++}`, "wrong"));
+      await expect(limitNewGames(store, through("198.51.100.1", "wrong"), 0)).rejects.toThrow("Too many");
+    },
+  );
+});
+
 describe("POST /api/rooms", () => {
   const shared = globalThis as { chessTwoStore?: Store };
   beforeEach(() => {
