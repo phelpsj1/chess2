@@ -20,10 +20,22 @@ const throughCloudflare = VERCEL_ENV === "production" && PROXY_SECRET
     }]
   : [];
 
+/** Other sites cannot frame the game or learn a game's link, and browsers keep to declared file types. */
+const SECURITY_HEADERS = [
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 export default {
   basePath: BASE_PATH,
   // Names this build, so open pages can tell when a newer one is live (hotRefresh.ts).
   env: { BUILD_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "local" },
+  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
   redirects: async () => [
     ...throughCloudflare,
     // Sends addresses without the prefix to the same page under it.

@@ -5,11 +5,12 @@ import { PieceIcon } from "./PieceIcon";
 import { Popup } from "./Popup";
 
 /** Announces the result. Closing it leaves the final board to look at. */
-export function GameOverPopup({ result, ended, viewer, onClose, children }: {
+export function GameOverPopup({ result, ended, viewer, onClose, onFeedback, children }: {
   result: Result;
   ended?: Ended;
   viewer: Color | "both" | null;
   onClose: () => void;
+  onFeedback: () => void;
   /** What to do next, such as a rematch. */
   children?: ReactNode;
 }) {
@@ -51,6 +52,12 @@ export function GameOverPopup({ result, ended, viewer, onClose, children }: {
         <div className="flex flex-col gap-2 *:w-full">
           {children}
           <button className="btn" onClick={onClose}>See the board</button>
+          <button
+            className="min-h-11 cursor-pointer rounded-md text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
+            onClick={onFeedback}
+          >
+            What did you think? Send feedback
+          </button>
         </div>
       </div>
     </Popup>

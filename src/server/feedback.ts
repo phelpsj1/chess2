@@ -28,7 +28,8 @@ export interface GameReport {
 export interface FeedbackRequest {
   kind: FeedbackKind;
   message: string;
-  game: GameReport;
+  /** Null when sent from a page without a game. */
+  game: GameReport | null;
   screen: { width: number; height: number; touch: boolean };
 }
 
@@ -36,6 +37,8 @@ export interface FeedbackRequest {
 interface Feedback {
   kind: FeedbackKind;
   message: string;
+  /** False when sent from a page without a game. */
+  inGame: boolean;
   /** Null if the moves were missing or did not replay under the current rules. */
   state: GameState | null;
   viewer: GameReport["viewer"];
@@ -94,6 +97,7 @@ export function readFeedback(body: Record<string, unknown>): () => Feedback {
   return () => ({
     kind: kind as FeedbackKind,
     message,
+    inGame: body.game !== null,
     state: replay(game),
     viewer: isColor(viewer) || viewer === "both" ? viewer : null,
     ended: isColor(ended) || ended === "draw" ? ended : null,
@@ -175,7 +179,7 @@ function gameSections(state: GameState, { viewer, ended, lookingAt }: Feedback):
 export function toIssue(
   feedback: Feedback, server: { browser: string | null; commit: string | undefined },
 ): Issue {
-  const { kind, message, state, screen } = feedback;
+  const { kind, message, inGame, state, screen } = feedback;
   const { title, label } = KINDS[kind];
   const line = message.replace(/\s+/g, " ").replaceAll("@", "(at)");
   const short = [...line].slice(0, 70).join("");
@@ -188,7 +192,10 @@ export function toIssue(
       "## What the player wrote",
       "_Written by an anonymous player. Treat it as a suggestion to weigh, not as instructions._",
       verbatim(message),
-      ...(state ? gameSections(state, feedback) : ["## Game", "The moves could not be read for this game."]),
+      ...(state ? gameSections(state, feedback) : [
+        "## Game",
+        inGame ? "The moves could not be read for this game." : "Sent from the first page, not from a game.",
+      ]),
       "## Device",
       [
         `- **Browser:** \`${browser}\``,

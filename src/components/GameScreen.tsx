@@ -102,6 +102,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
   const selected = canAct ? chosen : null;
   const over = result.status !== "playing" || !!ended;
   const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
+  const [feedbackAsked, setFeedbackAsked] = useState(0);
   useEffect(() => {
     if (!over) return;
     const timer = setTimeout(() => setResultPopup("open"), RESULT_DELAY_MS);
@@ -332,6 +333,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
         <div className="flex flex-wrap items-end justify-between gap-3">
           {children}
           <FeedbackButton
+            asked={feedbackAsked}
             game={{
               drafts: state.drafts,
               log: state.log,
@@ -349,6 +351,10 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
           ended={ended}
           viewer={viewer}
           onClose={() => setResultPopup("closed")}
+          onFeedback={() => {
+            setResultPopup("closed");
+            setFeedbackAsked((times) => times + 1);
+          }}
         >
           {next}
         </GameOverPopup>

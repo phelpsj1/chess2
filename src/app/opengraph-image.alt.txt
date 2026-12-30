@@ -1,0 +1,1 @@
+Chess Two: chess pieces that each have a power, on a green board

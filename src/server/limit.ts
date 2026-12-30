@@ -3,12 +3,12 @@ import { isIPv6 } from "node:net";
 import { Refused } from "./room";
 import type { Store } from "./store";
 
-/** A guess: plenty for friends sharing one connection. Change it freely. */
-export const GAMES_PER_HOUR = 20;
+/** A guess: room for an office or a phone network, which share one address. Change it freely. */
+export const GAMES_PER_HOUR = 100;
 
 /** Also guesses. */
-export const FEEDBACK_PER_HOUR = 5;
-export const FEEDBACK_PER_DAY = 50;
+export const FEEDBACK_PER_HOUR = 20;
+export const FEEDBACK_PER_DAY = 200;
 
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
