@@ -3,6 +3,7 @@ import { type Color, type Draft, draftOptions, type DraftType, getVariant } from
 import { useHoldRefresh } from "./hotRefresh";
 import { COLOR_NAME, DRAFT_ORDER, draftedVariant, PIECE_NAME } from "./labels";
 import { PieceIcon } from "./PieceIcon";
+import { ExampleButton } from "./PowerDiagram";
 import { useStartAtTop } from "./useStartAtTop";
 
 export function DraftPicker({ color, busy = false, onDone }: {
@@ -19,7 +20,7 @@ export function DraftPicker({ color, busy = false, onDone }: {
     <main className="mx-auto max-w-5xl px-4 pt-5 pb-28 sm:pt-8">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{COLOR_NAME[color]}, draft your army</h1>
       <p className="mt-2 text-muted">
-        Pick one power for each piece type. Your opponent sees your picks once both of you are done.
+        Pick one power for each piece type. Press ? to see one at work. Your opponent sees your picks once both of you are done.
       </p>
       <div className="mt-5 space-y-6 sm:mt-8 sm:space-y-7">
         {DRAFT_ORDER.map((type) => (
@@ -75,22 +76,25 @@ function PowerGroup({ color, type, picked, onPick }: {
         {draftOptions(type).map((id) => {
           const { name, text } = getVariant(type, id);
           return (
-            <label key={id} className="power-card">
-              <input
-                type="radio"
-                name={type}
-                className="sr-only"
-                checked={picked === id}
-                onChange={() => onPick(id)}
-              />
-              <span className="flex gap-3">
-                <PieceIcon color={color} type={type} power={id} className="size-12" />
-                <span>
-                  <span className="block font-semibold">{name}</span>
-                  <span className="mt-1 block text-sm text-muted">{text}</span>
+            <div key={id} className="relative">
+              <label className="power-card pr-10 sm:pr-11 md:h-full">
+                <input
+                  type="radio"
+                  name={type}
+                  className="sr-only"
+                  checked={picked === id}
+                  onChange={() => onPick(id)}
+                />
+                <span className="flex gap-3">
+                  <PieceIcon color={color} type={type} power={id} className="size-12" />
+                  <span>
+                    <span className="block font-semibold">{name}</span>
+                    <span className="mt-1 block text-sm text-muted">{text}</span>
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+              <ExampleButton color={color} type={type} power={id} name={name} />
+            </div>
           );
         })}
       </div>

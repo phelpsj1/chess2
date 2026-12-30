@@ -5,7 +5,8 @@ import { transition } from "./transition";
 import type { Action, GameState } from "./types";
 import { variantOf } from "./variants";
 
-function candidates(state: GameState): Action[] {
+/** Everything the pieces could do, before checking that the player's own king stays safe. */
+export function candidates(state: GameState): Action[] {
   if (state.pending) {
     return state.pending.tiles.map((tile) => ({ type: "chooseReviveTile", tile }));
   }
@@ -15,16 +16,18 @@ function candidates(state: GameState): Action[] {
   return actions.concat(castlingActions(state, (s) => isInCheck(s, state.turn)));
 }
 
-function isSafe(state: GameState, action: Action): boolean {
+/** The state after a candidate action, or null if it would leave the player's own king unsafe. */
+export function transitionIfLegal(state: GameState, action: Action): GameState | null {
+  const next = transition(state, action);
   const from = actorSquare(action);
   // Both tiles were proven safe before the queen revive was allowed.
-  if (from === null) return true;
+  if (from === null) return next;
   const { safetyStates } = variantOf(state, state.board[from]!);
-  const boards = safetyStates?.(state, action) ?? [transition(state, action)];
-  return boards.every((board) => isKingSafe(board, state.turn));
+  const boards = safetyStates?.(state, action) ?? [next];
+  return boards.every((board) => isKingSafe(board, state.turn)) ? next : null;
 }
 
 /** Every legal action by the pieces, ignoring whether the game is already drawn. */
 export function legalActionsIgnoringDraws(state: GameState): Action[] {
-  return candidates(state).filter((action) => isSafe(state, action));
+  return candidates(state).filter((action) => transitionIfLegal(state, action));
 }

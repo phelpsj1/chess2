@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
-  type Action, blastArea, type Color, fromName,
+  type Action, blastArea, type Color, finishingBlasts, fromName,
   type GameState, getResult, legalActions, type MoveAction, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
@@ -66,6 +66,10 @@ interface Props {
   /** The opponent is the computer. */
   computer?: boolean;
   onAction: (action: Action) => void;
+  /** How long ago the last move was played, if another screen may have shown it first. */
+  playedAgo?: number | null;
+  /** Called when a cut scene starts and ends. */
+  onScene?: (playing: boolean) => void;
   /** How the players ended the game themselves, outside the rules engine. */
   ended?: Ended;
   /** Something to answer, shown right under the board on phones. */
@@ -76,7 +80,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, computer, onAction, ended, prompt, next, children }: Props) {
+export function GameScreen({ state, viewer, computer, onAction, playedAgo, onScene, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -103,20 +107,26 @@ export function GameScreen({ state, viewer, computer, onAction, ended, prompt, n
     !past && result.status === "playing" && !ended && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
   const over = result.status !== "playing" || !!ended;
+  /** Blasts the winner may still set off to destroy the king. The result waits for one. */
+  const finishers = useMemo(() => (ended ? [] : finishingBlasts(state)), [state, ended]);
+  const finishing = finishers.length > 0;
+  const winner: Color = state.turn === "w" ? "b" : "w";
+  const canFinish = finishing && !past && (viewer === "both" || viewer === winner);
   const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
   const [feedbackAsked, setFeedbackAsked] = useState(0);
+  const [inScene, setInScene] = useState(false);
   useEffect(() => {
-    if (!over) return;
+    if (!over || inScene || finishing) return;
     const timer = setTimeout(() => setResultPopup("open"), RESULT_DELAY_MS);
     return () => {
       clearTimeout(timer);
       setResultPopup("waiting"); // the server refused the last move, or a new game began
     };
-  }, [over]);
+  }, [over, inScene, finishing]);
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
-  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null);
+  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null || inScene);
 
   function select(square: Square | null) {
     setSelected(square);
@@ -152,6 +162,8 @@ export function GameScreen({ state, viewer, computer, onAction, ended, prompt, n
 
   function clickSquare(square: Square) {
     clear();
+    const finisher = canFinish && finishers.find((a) => a.type === "blast" && a.from === square);
+    if (finisher) return play(finisher);
     if (!canAct) return;
     if (state.pending) {
       const pick = actions.find((a) => a.type === "chooseReviveTile" && a.tile === square);
@@ -196,6 +208,7 @@ export function GameScreen({ state, viewer, computer, onAction, ended, prompt, n
     for (const square of landingTiles) paint([square], state.board[square] ? CAPTURE_RING : MOVE_DOT);
   }
   if (state.pending) paint(state.pending.tiles, PICKABLE);
+  if (canFinish) paint(finishers.flatMap(touched), PICKABLE);
   if (swapping) paint(swaps, PICKABLE);
   if (unconfirmed?.type === "revive") paint(unconfirmed.bishops, PICKABLE);
   if (selected !== null) paint([selected], SELECTED);
@@ -257,7 +270,17 @@ export function GameScreen({ state, viewer, computer, onAction, ended, prompt, n
               onSquareClick: ({ square }) => clickSquare(fromName(square)),
             }}
           />
-          <MoveAnimation shown={shown} near={near} dropped={dropped} />
+          <MoveAnimation
+            shown={shown}
+            near={near}
+            dropped={dropped}
+            live={!past}
+            playedAgo={playedAgo ?? 0}
+            onScene={(playing) => {
+              setInScene(playing);
+              onScene?.(playing);
+            }}
+          />
           {promotions.length > 0 && (
             <PromotionPicker
               moves={promotions}
@@ -284,7 +307,24 @@ export function GameScreen({ state, viewer, computer, onAction, ended, prompt, n
 
         <div className="space-y-5 wide:col-start-2">
         <div aria-live="polite" className="empty:hidden">{prompt}</div>
-        {over && resultPopup === "closed" && <div className="empty:hidden">{next}</div>}
+        {finishing && !past && (
+          <div aria-live="polite">
+            {canFinish ? (
+              <>
+                <p>{viewer === "both" ? `${COLOR_NAME[winner]}, finish` : "Finish"} it: blow up the king.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {finishers.map((action) => {
+                    const { label } = describe(state, action);
+                    return <button key={label} className="btn-primary" onClick={() => play(action)}>{label}</button>;
+                  })}
+                </div>
+              </>
+            ) : (
+              <p>{COLOR_NAME[winner]} can now blow up the king.</p>
+            )}
+          </div>
+        )}
+        {over && (finishing || resultPopup === "closed") && <div className="empty:hidden">{next}</div>}
         {drawing && (
           <div className="flex flex-wrap items-center gap-2">
             <p className="w-full">Tap a tile to mark it, or drag to draw an arrow. Only you see this.</p>

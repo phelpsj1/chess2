@@ -20,6 +20,37 @@ const mated = () =>
     started(),
   );
 
+describe("a finishing blast", () => {
+  const REAPER: Draft = { ...WHITE, n: "reaper" };
+  const PLAIN: Draft = { ...BLACK, n: "ambusher" };
+  const won = () => {
+    const half = handle(joined(), 2, "white", { type: "draft", picks: REAPER });
+    return [
+      ["white", "e2", "e4"], ["black", "a7", "a6"], ["white", "f1", "c4"], ["black", "a6", "a5"],
+      ["white", "g1", "f3"], ["black", "a5", "a4"], ["white", "f3", "e5"], ["black", "h7", "h6"],
+      ["white", "e5", "f7"],
+    ].reduce(
+      (room, [seat, from, to]) => act(room, seat, from, to),
+      handle(half, 3, "black", { type: "draft", picks: PLAIN }),
+    );
+  };
+  const blast: RoomRequest = { type: "action", action: { type: "blast", from: 53 }, version: 1 };
+
+  it("is allowed once, for the winner only", () => {
+    expect(() => handle(won(), 1, "black", blast)).toThrow("not your turn");
+    const done = handle(won(), 1, "white", blast);
+    expect(done.state!.board[60]).toBeNull();
+    expect(() => handle(done, 1, "white", blast)).toThrow("no game in progress");
+    expect(() => act(won(), "white", "a2", "a3")).toThrow("not a legal action");
+  });
+
+  it("does not get in the way of a rematch", () => {
+    const asked = handle(won(), 1, "black", { type: "rematch" });
+    expect(handle(asked, 1, "white", blast).rematch.b).toBe(true);
+    expect(handle(asked, 1, "white", { type: "rematch" }).state).toBeNull();
+  });
+});
+
 describe("seats", () => {
   it("gives the free color to the second player and refuses a third", () => {
     const room = handle(newRoom("b", "one"), 1, "two", { type: "join" });

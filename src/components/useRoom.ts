@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/basePath";
-import { applyAction, type Color, getResult } from "@/game";
+import { applyAction, type Color, finishingBlasts, getResult } from "@/game";
 import type { RoomRequest, RoomView } from "@/server/room";
 
 const tokenKey = (id: string) => `chess2:${id}`;
@@ -46,9 +46,10 @@ const SLOWEST_RETRY_MS = MINUTE;
 /** Longer than the server holds a request, so passing this means the connection died. */
 const GIVE_UP_MS = 35_000;
 
-/** True while moves are being played. Only then is it worth holding a request to get news at once. */
+/** True while moves are being played, or the winner can still blow up the king. Only then is it worth holding a request to get news at once. */
 const isLive = ({ state, resigned, draw }: RoomView) =>
-  state !== null && resigned === null && !draw.agreed && getResult(state).status === "playing";
+  state !== null && resigned === null && !draw.agreed &&
+  (getResult(state).status === "playing" || finishingBlasts(state).length > 0);
 
 /** How long to wait before asking again when the server answered "no change" at once. */
 function pollDelay(view: RoomView | null, quietMs: number): number {
@@ -180,7 +181,7 @@ export function useRoom(id: string) {
     const before = current.current;
     // Show the player's own move at once. The server still has the final say.
     if (request.type === "action" && before?.state) {
-      setView({ ...before, state: applyAction(before.state, request.action) });
+      setView({ ...before, state: applyAction(before.state, request.action), playedAgo: 0 });
     }
     try {
       const token = localStorage.getItem(tokenKey(id));

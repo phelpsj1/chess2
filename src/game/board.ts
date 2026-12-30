@@ -15,12 +15,26 @@ export function ray(state: GameState, from: Square, direction: Direction): Squar
   return squares;
 }
 
+// These two run for every piece at every position the computer looks at, so they use plain loops.
+
 export function rays(state: GameState, from: Square, directions: Direction[]): Square[] {
-  return directions.flatMap((direction) => ray(state, from, direction));
+  const squares: Square[] = [];
+  for (const direction of directions) {
+    for (let next = step(from, direction); next !== null; next = step(next, direction)) {
+      squares.push(next);
+      if (state.board[next]) break;
+    }
+  }
+  return squares;
 }
 
 export function steps(from: Square, directions: Direction[]): Square[] {
-  return directions.map((d) => step(from, d)).filter((square) => square !== null);
+  const squares: Square[] = [];
+  for (const direction of directions) {
+    const next = step(from, direction);
+    if (next !== null) squares.push(next);
+  }
+  return squares;
 }
 
 /** Kings are never actually captured, and flipped rooks cannot be. */
@@ -42,8 +56,11 @@ export function quietMovesTo(state: GameState, from: Square, targets: Square[]):
 }
 
 export function findKing(state: GameState, color: Color): Square | null {
-  const square = state.board.findIndex((p) => p?.type === "k" && p.color === color);
-  return square < 0 ? null : square;
+  for (let square = 0; square < 64; square++) {
+    const piece = state.board[square];
+    if (piece?.type === "k" && piece.color === color) return square;
+  }
+  return null;
 }
 
 /** The square of the piece carrying out an action, or null for a tile choice. */

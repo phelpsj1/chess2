@@ -6,7 +6,22 @@ import type { Store } from "./store";
 /** A guess: room for an office or a phone network, which share one address. Change it freely. */
 export const GAMES_PER_HOUR = 100;
 
-/** Also guesses. */
+/**
+ * The limit above is off in this window: until midnight US Central at the end of 2026-12-31.
+ * It comes back by itself.
+ */
+const OPEN_FROM = Date.UTC(2026, 11, 30, 6);
+const OPEN_UNTIL = Date.UTC(2027, 0, 1, 6);
+export const isLimitOff = (now: number) => now >= OPEN_FROM && now < OPEN_UNTIL;
+
+/**
+ * New games a day for everyone together while the limit is off, to stay inside the free plans.
+ * A full game costs roughly 1,000 database commands, and Upstash gives 500,000 a month, so two days
+ * of nothing but full games would use about 300,000.
+ */
+export const GAMES_PER_DAY_FOR_ALL = 150;
+
+/** A guess, like the hourly limit. */
 export const FEEDBACK_PER_HOUR = 20;
 export const FEEDBACK_PER_DAY = 200;
 
@@ -60,8 +75,18 @@ async function limit(
   throw new Refused(`Too many ${use.name} from your network. Try again in ${wait}`, 429);
 }
 
-export const limitNewGames = (store: Store, request: Request, now = Date.now()) =>
-  limit(store, request, now, { key: "new-games", perHour: GAMES_PER_HOUR, name: "new games" });
+export async function limitNewGames(store: Store, request: Request, now = Date.now()): Promise<void> {
+  if (!isLimitOff(now)) {
+    return limit(store, request, now, { key: "new-games", perHour: GAMES_PER_HOUR, name: "new games" });
+  }
+  const day = Math.floor((now - OPEN_FROM) / 1000 / DAY_SECONDS);
+  const count = await store.count(`new-games-all:${day}`, DAY_SECONDS);
+  // Shows up in Vercel's logs, to keep an eye on usage.
+  if (count % 25 === 0) console.info(`New online games today: ${count} of ${GAMES_PER_DAY_FOR_ALL}`);
+  if (count > GAMES_PER_DAY_FOR_ALL) {
+    throw new Refused("Chess Two has had all the online games it can host today. Try again tomorrow, or play the computer", 429);
+  }
+}
 
 /** Also capped for everyone together, so that nobody can flood the ticket list from many networks. */
 export async function limitFeedback(store: Store, request: Request, now = Date.now()): Promise<void> {

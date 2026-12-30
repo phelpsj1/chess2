@@ -2,8 +2,7 @@ import {
   type Action, applyAction, type Draft, draftOptions, type DraftType, type GameState, getResult, isInCheck,
   legalActions,
 } from "@/game";
-import { legalActionsIgnoringDraws } from "@/game/legal";
-import { transition } from "@/game/transition";
+import { candidates, transitionIfLegal } from "@/game/legal";
 
 /** In hundredths of a pawn. */
 const WORTH = { p: 100, n: 320, b: 330, r: 500, q: 950, k: 0 };
@@ -60,18 +59,30 @@ function search(state: GameState, depth: number, low: number, high: number, stop
     if (standing >= high || depth <= -CAPTURES_DEEP) return standing;
     low = Math.max(low, standing);
   }
-  const actions = legalActionsIgnoringDraws(state);
-  // Sooner mates score higher, because more depth is left.
-  if (actions.length === 0) return isInCheck(state, state.turn) ? -MATE - depth : 0;
-  for (const { action, gain } of forcingFirst(state, actions)) {
-    if (quiet && gain <= 0) break;
-    const next = transition(state, action);
+  // Proving a move legal is slow, so it waits until the move is tried.
+  let anyLegal = false;
+  let skipped = false;
+  for (const { action, gain } of forcingFirst(state, candidates(state))) {
+    if (quiet && gain <= 0) {
+      skipped = true;
+      break;
+    }
+    const next = transitionIfLegal(state, action);
+    if (!next) continue;
+    anyLegal = true;
     // After choosing a revived queen's tile, the same player moves.
     const score = next.turn === state.turn
       ? search(next, depth, low, high, stop)
       : -search(next, depth - 1, -high, -low, stop);
     if (score >= high) return score;
     low = Math.max(low, score);
+  }
+  if (!anyLegal) {
+    const inCheck = isInCheck(state, state.turn);
+    // A quiet position with moves left untried is only worth proving lost when in check.
+    const stuck = !skipped || (inCheck && !candidates(state).some((action) => transitionIfLegal(state, action)));
+    // Sooner mates score higher, because more depth is left.
+    if (stuck) return inCheck ? -MATE - depth : 0;
   }
   return low;
 }
