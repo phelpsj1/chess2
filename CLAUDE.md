@@ -10,6 +10,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 - `src/game/variants/` has one file per piece type. Changing a power should only touch that file, its test and `docs/rules.md`.
 - `src/components/` is the UI, using react-chessboard. It never decides legality. It only shows what the engine returns.
 - The whole app is served under `/chess2`, set in `src/basePath.ts`. Next.js adds it to links and pages, but `fetch` calls must add it themselves.
+- `src/components/skins.ts` draws each power's look, in white and black. A new or renamed power needs one there, and a test checks that none is missing.
 - `src/server/` handles rooms and Redis (multiplayer phase only).
 
 ## Engine contract
@@ -27,7 +28,7 @@ A turn is one action. Follow-ups are fields on that action, so a turn never sits
 - `revive`: Saint
 - `chooseReviveTile`: the one case where the opponent acts mid-turn (Saint reviving a queen)
 
-State must track: board, turn, drafts, dead pieces per side, the piece captured on the last turn, castling rights, last move, pending choice, position history and the 50-move count.
+State must track: board, turn, drafts, dead pieces per side, the piece captured on the last turn, castling rights, last move, the log of every action, pending choice, position history and the 50-move count.
 
 Attack detection is separate from move generation. Bastion and Pastor have moves that cannot capture, while Zealot and Outrider can attack tiles in unusual ways.
 
@@ -38,6 +39,8 @@ King safety: apply the action, then check the king on the resulting board. Do th
 - Saint reviving a queen: check both possible tiles. The action is legal only if both are safe.
 
 Pawns need a flag for "original and never moved", because rank alone does not decide who gets the long first step.
+
+The move list and arrows replay `log` in the browser (`src/components/moveRecord.ts`). Looking back is view only and never changes the game.
 
 ## Testing
 
