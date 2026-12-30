@@ -1,23 +1,25 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type Color, type Draft, draftOptions, type DraftType, getVariant } from "@/game";
 import { COLOR_NAME, DRAFT_ORDER, draftedVariant, PIECE_NAME } from "./labels";
 import { PieceIcon } from "./PieceIcon";
+import { useStartAtTop } from "./useStartAtTop";
 
 export function DraftPicker({ color, busy = false, onDone }: {
   color: Color;
   busy?: boolean;
   onDone: (draft: Draft) => void;
 }) {
+  useStartAtTop();
   const [picks, setPicks] = useState<Partial<Draft>>({});
-  const left = DRAFT_ORDER.filter((type) => !picks[type]).length;
+  const left = DRAFT_ORDER.filter((type) => !picks[type]);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pt-8 pb-28">
-      <h1 className="text-3xl font-semibold tracking-tight">{COLOR_NAME[color]}, draft your army</h1>
+    <main className="mx-auto max-w-5xl px-4 pt-5 pb-28 sm:pt-8">
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{COLOR_NAME[color]}, draft your army</h1>
       <p className="mt-2 text-muted">
         Pick one power for each piece type. Your opponent sees your picks once both of you are done.
       </p>
-      <div className="mt-8 space-y-7">
+      <div className="mt-5 space-y-6 sm:mt-8 sm:space-y-7">
         {DRAFT_ORDER.map((type) => (
           <PowerGroup
             key={type}
@@ -28,15 +30,30 @@ export function DraftPicker({ color, busy = false, onDone }: {
           />
         ))}
       </div>
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-page">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <span className="text-muted">{left ? `${left} left to pick` : "All picked"}</span>
-          <button className="btn-primary" disabled={left > 0 || busy} onClick={() => onDone(picks as Draft)}>
-            Lock in picks
-          </button>
-        </div>
-      </div>
+      <BottomBar>
+        <span className="text-sm text-muted sm:text-base">
+          {left.length ? `Left to pick: ${left.map((type) => PIECE_NAME[type]).join(", ")}` : "All picked"}
+        </span>
+        <button
+          className="btn-primary shrink-0"
+          disabled={left.length > 0 || busy}
+          onClick={() => onDone(picks as Draft)}
+        >
+          Lock in picks
+        </button>
+      </BottomBar>
     </main>
+  );
+}
+
+/** Keeps a screen's main button in reach however far the page is scrolled. */
+function BottomBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 border-t border-line bg-page">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 short:py-1.5">
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -52,7 +69,7 @@ function PowerGroup({ color, type, picked, onPick }: {
         <PieceIcon color={color} type={type} />
         {PIECE_NAME[type]}
       </legend>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-2 sm:gap-3 md:grid-cols-3">
         {draftOptions(type).map((id) => {
           const { name, text } = getVariant(type, id);
           return (
@@ -64,8 +81,13 @@ function PowerGroup({ color, type, picked, onPick }: {
                 checked={picked === id}
                 onChange={() => onPick(id)}
               />
-              <span className="font-semibold">{name}</span>
-              <span className="mt-1 text-sm text-muted">{text}</span>
+              <span className="flex gap-3">
+                <PieceIcon color={color} type={type} power={id} className="size-12" />
+                <span>
+                  <span className="block font-semibold">{name}</span>
+                  <span className="mt-1 block text-sm text-muted">{text}</span>
+                </span>
+              </span>
             </label>
           );
         })}
@@ -86,12 +108,10 @@ export function PassDevice({ onReady }: { onReady: () => void }) {
 }
 
 export function Reveal({ drafts, onStart }: { drafts: Record<Color, Draft>; onStart: () => void }) {
+  useStartAtTop();
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">The armies</h1>
-        <button className="btn-primary" onClick={onStart}>Start game</button>
-      </div>
+    <main className="mx-auto max-w-5xl px-4 pt-5 pb-28 sm:pt-8">
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">The armies</h1>
       <div className="mt-6 grid gap-8 md:grid-cols-2">
         {(["w", "b"] as const).map((color) => (
           <section key={color}>
@@ -100,6 +120,10 @@ export function Reveal({ drafts, onStart }: { drafts: Record<Color, Draft>; onSt
           </section>
         ))}
       </div>
+      <BottomBar>
+        <span className="text-sm text-muted sm:text-base">You can check these during the game.</span>
+        <button className="btn-primary shrink-0" onClick={onStart}>Start game</button>
+      </BottomBar>
     </main>
   );
 }
@@ -111,7 +135,7 @@ export function ArmyList({ color, draft }: { color: Color; draft: Draft }) {
         const { name, text } = draftedVariant(draft, type);
         return (
           <li key={type} className="flex gap-3">
-            <PieceIcon color={color} type={type} />
+            <PieceIcon color={color} type={type} power={draft[type]} className="size-10" />
             <div>
               <div className="font-semibold">{name}</div>
               <div className="text-sm text-muted">{text}</div>

@@ -125,7 +125,7 @@ test.describe("rook powers", () => {
     await board.tap("h1");
     await board.press("Flip rook");
     await board.press("Flip rook");
-    await board.expectPiece("h1", "wR-flipped");
+    await board.expectPiece("h1", "wR-stonewall-flipped");
     await board.play("b6b5");
     await board.expectRefused("e1", "g1");
     await board.tap("h1");
@@ -220,10 +220,13 @@ test.describe("queen powers", () => {
     await board.expectPiece("h2", "wQ");
     await board.expectEmpty("d1");
   });
-  test("Regent gives check with its radius and can blast @phone", async ({ page }) => {
+  test("a check is enforced but never shown @phone", async ({ page }) => {
     const board = await startLocal(page, army({ q: "Regent" }));
     await board.play("e2e4", "a7a6", "d1g4", "a6a5", "g4e6");
-    await expect(page.getByText(/inside the marked blast radius/)).toBeVisible();
+    await expect(board.headline()).toHaveText("Black to move");
+    await expect(page.getByText(/^Check/)).toHaveCount(0);
+    // DANGER in GameScreen, which now only marks a blast waiting for confirmation
+    await expect(page.locator('[data-testid="board"] [style*="200, 48, 48"]')).toHaveCount(0);
     await board.expectRefused("a5", "a4");
     await board.play("d7e6");
   });
@@ -235,6 +238,7 @@ test.describe("queen powers", () => {
     await board.play("e2e4", "a7a6", "d1g4", "a6a5");
     await board.tap("g4");
     await board.press("Blast g4");
+    await expect(page.locator('[data-testid="board"] [style*="200, 48, 48"]')).not.toHaveCount(0);
     await board.press("Blast g4");
     await board.expectEmpty("g4", "e4", "f2", "g2", "h2", "e2");
     await board.expectPiece("d2", "wP");
