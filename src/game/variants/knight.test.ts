@@ -69,6 +69,20 @@ describe("Outrider", () => {
     expect(isLegal(state, twice("b1", "c3", "d5"))).toBe(false);
   });
 
+  it("may answer a check with its second jump, though the first leaves the king in check", () => {
+    const capture = fromFen("4r2k/8/N7/8/8/8/8/4K3 w - - 0 1", drafts);
+    expect(isLegal(capture, move("a6", "c7"))).toBe(false);
+    expect(isLegal(capture, twice("a6", "c7", "e8"))).toBe(true);
+    const block = fromFen("4r2k/8/8/8/8/8/8/2N1K3 w - - 0 1", drafts);
+    expect(isLegal(block, move("c1", "d3"))).toBe(false);
+    expect(isLegal(block, twice("c1", "d3", "e5"))).toBe(true);
+  });
+
+  it("cannot leave its king in check where it finally lands", () => {
+    const pinned = fromFen("4r2k/8/8/8/8/4N3/8/4K3 w - - 0 1", drafts);
+    expect(targets(pinned, "e3")).toEqual([]);
+  });
+
   it("gives check with its second jump, which can be blocked", () => {
     expect(isInCheck(fromFen("8/8/8/3k4/8/8/8/KN6 b - - 0 1", drafts), "b")).toBe(true);
     expect(isInCheck(fromFen("8/8/8/3k4/8/2p5/8/KN6 b - - 0 1", drafts), "b")).toBe(false);
@@ -120,6 +134,12 @@ describe("Reaper", () => {
   it("gives check within 1 tile, unless its own king is there too", () => {
     expect(isInCheck(fromFen("8/8/4k3/3N4/8/8/8/K7 b - - 0 1", drafts), "b")).toBe(true);
     expect(isInCheck(fromFen("8/8/4k3/3N4/2K5/8/8/8 b - - 0 1", drafts), "b")).toBe(false);
+  });
+
+  it("still gives check with its radius while pinned", () => {
+    const pinned = (turn: string) => fromFen(`4r3/8/8/3k4/4N3/8/8/4K3 ${turn} - - 0 1`, drafts);
+    expect(isLegal(pinned("w"), blast("e4"))).toBe(false);
+    expect(isInCheck(pinned("b"), "b")).toBe(true);
   });
 
   it("keeps the enemy king out of its radius, unless it captures the Reaper", () => {

@@ -99,6 +99,14 @@ describe("Regent", () => {
     expect(isLegal(fromFen(fen.replace(" b ", " w "), drafts), blast("d4"))).toBe(false);
   });
 
+  it("still gives check with its radius while pinned", () => {
+    const pinned = (turn: string) => `4r3/8/8/2k5/4Q3/8/8/4K3 ${turn} - - 0 1`;
+    expect(isLegal(fromFen(pinned("w"), drafts), blast("e4"))).toBe(false);
+    expect(isInCheck(fromFen(pinned("b"), drafts), "b")).toBe(true);
+    // A basic queen does not reach c5, so only the radius gives check.
+    expect(isInCheck(fromFen(pinned("b")), "b")).toBe(false);
+  });
+
   it("keeps kings from entering or staying in the radius", () => {
     const state = fromFen("8/2k5/2p5/2pp4/3Q4/8/8/7K b - - 0 1", drafts);
     expect(targets(state, "c7")).not.toContain("b6");
