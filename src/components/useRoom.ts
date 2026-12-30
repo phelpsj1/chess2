@@ -64,6 +64,15 @@ export function useRoom(id: string) {
   const current = useRef<RoomView | null>(null);
   const changedAt = useRef(0);
   const sending = useRef(false);
+  /** The last request failed, so the next one should answer at once rather than be held. */
+  const lost = useRef(false);
+  /** Asks again now, replacing any held request. */
+  const ask = useRef(() => {});
+
+  const showOffline = useCallback((value: boolean) => {
+    lost.current = value;
+    setOffline(value);
+  }, []);
 
   const accept = useCallback((next: RoomView) => {
     // An answer can arrive late. Never go back to an older version.
@@ -85,9 +94,9 @@ export function useRoom(id: string) {
     // An answer asked for before joining would show this player as a visitor.
     const outdated = sending.current || token !== localStorage.getItem(tokenKey(id));
     if (next && !outdated) accept(next);
-    setOffline(false);
+    showOffline(false);
     return next !== null;
-  }, [id, accept]);
+  }, [id, accept, showOffline]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -103,12 +112,13 @@ export function useRoom(id: string) {
       timer = setTimeout(tick, GIVE_UP_MS);
       const startedAt = Date.now();
       const quietMs = () => Date.now() - changedAt.current;
+      const reconnecting = lost.current;
       let delay = 0;
       try {
-        const changed = await load(signal, quietMs() < HOLD_UNTIL_QUIET_MS);
+        const changed = await load(signal, !reconnecting && quietMs() < HOLD_UNTIL_QUIET_MS);
         // An instant "no change" means the request was not held, so do not ask again right away.
         const held = Date.now() - startedAt > 5_000;
-        if (!changed && !held) delay = pollDelay(current.current, quietMs());
+        if (!changed && !held && !reconnecting) delay = pollDelay(current.current, quietMs());
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof RequestError && [404, 503].includes(error.status)) {
@@ -116,7 +126,7 @@ export function useRoom(id: string) {
           setFatal(error.message);
           return;
         }
-        setOffline(true);
+        showOffline(true);
         delay = pollDelay(current.current, quietMs());
       }
       if (signal.aborted) return;
@@ -128,7 +138,8 @@ export function useRoom(id: string) {
       if (!document.hidden) changedAt.current = Date.now();
       void tick();
     };
-    void tick();
+    ask.current = () => void tick();
+    ask.current();
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);
     // A held request does not notice a lost connection. A new one does.
@@ -136,11 +147,12 @@ export function useRoom(id: string) {
     return () => {
       clearTimeout(timer);
       request?.abort();
+      ask.current = () => {};
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);
       window.removeEventListener("offline", tick);
     };
-  }, [load]);
+  }, [load, showOffline]);
 
   const send = useCallback(async (request: RoomRequest) => {
     if (sending.current) return;
@@ -159,19 +171,20 @@ export function useRoom(id: string) {
       );
       if (answer?.token) localStorage.setItem(tokenKey(id), answer.token);
       accept(answer!.view);
-      setOffline(false);
+      showOffline(false);
     } catch (error) {
       setView(current.current);
       if (error instanceof RequestError) setNotice(error.message);
-      else setOffline(true);
+      else showOffline(true);
       sending.current = false;
       // The request may have arrived even though the answer did not.
       await load().catch(() => {});
+      ask.current();
     } finally {
       sending.current = false;
       setBusy(false);
     }
-  }, [id, accept, load]);
+  }, [id, accept, load, showOffline]);
 
   return { view, fatal, offline, notice, busy, send };
 }
