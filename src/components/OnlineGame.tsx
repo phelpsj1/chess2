@@ -93,11 +93,7 @@ function Stage({ view, busy, send }: StageProps) {
     <GameScreen
       state={state}
       viewer={you}
-      outcome={
-        view.resigned
-          ? `${COLOR_NAME[view.resigned]} resigned. ${COLOR_NAME[view.resigned === "w" ? "b" : "w"]} wins`
-          : view.draw.agreed ? "Draw by agreement" : undefined
-      }
+      ended={view.resigned ?? (view.draw.agreed ? "draw" : null)}
       prompt={
         you && !over && view.draw.offeredBy === (you === "w" ? "b" : "w") && (
           <DrawPrompt

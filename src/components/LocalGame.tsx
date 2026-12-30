@@ -55,7 +55,7 @@ export function LocalGame() {
           onAction={(action) =>
             setPhase({ name: "game", state: applyAction(state, action) })
           }
-          outcome={draw === "agreed" ? "Draw by agreement" : undefined}
+          ended={draw === "agreed" ? "draw" : null}
           prompt={
             draw === "offered" && (
               <DrawPrompt
