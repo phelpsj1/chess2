@@ -3,6 +3,10 @@ import {
   type Square,
 } from "@/game";
 import { fromFen } from "@/game/setup";
+import { type Motion, motionBetween } from "./motion";
+
+/** The most moves one diagram plays before it starts again. */
+const MAX_PLAYS = 4;
 
 /** One position that shows a power at work. White has the power. */
 interface Example {
@@ -108,6 +112,8 @@ export interface Diagram {
   added: Set<Square>;
   /** Tiles a blast hits. */
   hit: Set<Square>;
+  /** What the piece plays, one after another: its power, or a few of the moves the power adds. */
+  plays: { after: GameState; motion: Motion }[];
 }
 
 /** Works out a power's diagram by asking the rules engine, so that it always shows the real rules. */
@@ -126,13 +132,22 @@ export function diagramFor(type: DraftType, power: string): Diagram {
   const before = position(power);
   const after = action ? applyAction(before, action) : null;
   const usual = goes(position("basic"));
+  const added = new Set(after ? [] : [...goes(before)].filter((tile) => !usual.has(tile)));
   const corner = at(from);
   const tiles = Array.from({ length: size * size }, (_, i) =>
     corner + (size - 1 - Math.floor(i / size)) * 8 + (i % size));
+  const shown = action ? [action] : legalActions(before).filter((a) =>
+    a.type === "move" && a.from === square && added.has(a.then ?? a.to) && tiles.includes(a.then ?? a.to));
+  // Spread out over them, so that they are not all in one direction
+  const some = shown.filter((_, i) => i % Math.ceil(shown.length / MAX_PLAYS) === 0);
   return {
+    plays: some.map((play) => {
+      const next = applyAction(before, play);
+      return { after: next, motion: motionBetween(before, next)! };
+    }),
     caption, tiles, size, piece: square, before, after,
     usual: after ? new Set() : usual,
-    added: after ? new Set() : new Set([...goes(before)].filter((tile) => !usual.has(tile))),
+    added,
     hit: new Set(action?.type === "blast" ? tiles.filter((tile) => before.board[tile] && !after!.board[tile]) : []),
   };
 }

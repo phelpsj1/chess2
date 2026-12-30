@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Action, type Color, type GameState, type Square, toName } from "@/game";
-import { CutScene, IMPACT_MS, type Scene, SCENE_MS, sceneBetween } from "./CutScene";
+import { CutScene, IMPACT_MS, type Scene, SCENE_MS, sceneBetween, usePreparedScenes } from "./CutScene";
 import { type Motion, motionBetween } from "./motion";
 import { boardCode } from "./PieceIcon";
 
@@ -35,6 +35,7 @@ export function MoveAnimation({ shown, near, dropped, live, playedAgo, onScene }
   const last = useRef({ shown, live });
   const playing = useRef<Playing>(undefined);
   const [scene, setScene] = useState<Scene | null>(null);
+  usePreparedScenes(shown);
   const showScene = (next: Scene | null) => {
     setScene(next);
     onScene(next !== null);
