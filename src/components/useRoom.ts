@@ -38,7 +38,7 @@ function pollDelay(view: RoomView | null, quietMs: number): number {
   if (quietMs > 15 * 60_000) return 15_000;
   if (quietMs > 3 * 60_000) return 5_000;
   const myMove = view?.state && view.you === view.state.turn && view.resigned === null;
-  return myMove ? 5_000 : 1_500;
+  return myMove ? 3_000 : 1_500;
 }
 
 /** Keeps a room in sync by polling. Reloading or reconnecting just asks again. */
