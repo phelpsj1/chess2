@@ -1,0 +1,153 @@
+/*
+ * The Reaper's cut scene. Every delay adds --late, which is negative on a screen that joins late, so
+ * all screens reach the same moment together. Keep the end in step with SCENE_MS in CutScene.tsx.
+ *
+ *    0 ms  darkness falls     1200 ms  the scythe swings, for 380 ms
+ *  250 ms  the pieces appear  1600 ms  the Reaper fades
+ *  500 ms  the Reaper rises   2200 ms  the scene lifts from the board
+ */
+.cut-scene {
+  --swing: 1200ms;
+  --swing-for: 380ms;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle, #16302a, #050a08 75%);
+  color: #e6fff6;
+  cursor: pointer;
+  user-select: none;
+  animation:
+    cut-in 250ms ease-out var(--late) both,
+    cut-out 400ms ease-in calc(2200ms + var(--late)) forwards;
+}
+.cut-stage {
+  position: relative;
+  width: min(84vw, 62dvh);
+  aspect-ratio: 1;
+  animation: cut-shake 320ms linear calc(var(--swing) + 120ms + var(--late));
+}
+.cut-glow {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(closest-side, rgb(110 255 205 / 0.55), transparent);
+  animation: cut-glow 1700ms ease-in-out calc(400ms + var(--late)) both;
+}
+.cut-victim {
+  position: absolute;
+  width: 26%;
+  aspect-ratio: 1;
+  left: calc(37% + var(--x) * 34%);
+  top: calc(37% + var(--y) * 34%);
+  filter: drop-shadow(0 0 0.15rem rgb(200 255 235 / 0.9)); /* or black pieces are lost in the dark */
+  animation: cut-in 300ms ease-out calc(250ms + var(--late)) both;
+}
+.cut-half {
+  position: absolute;
+  inset: 0;
+  animation: 700ms cubic-bezier(0.2, 0.7, 0.4, 1)
+    calc(var(--swing) + var(--turn) * var(--swing-for) + var(--late)) both;
+}
+.cut-top {
+  clip-path: polygon(0 0, 100% 0, 100% 38%, 0 62%);
+  animation-name: cut-top;
+}
+.cut-bottom {
+  clip-path: polygon(0 62%, 100% 38%, 100% 100%, 0 100%);
+  animation-name: cut-bottom;
+}
+.cut-reaper {
+  position: absolute;
+  inset: 27%;
+  filter: drop-shadow(0 0 1.2rem rgb(110 255 205 / 0.9));
+  animation:
+    cut-rise 650ms cubic-bezier(0.2, 1.3, 0.4, 1) calc(500ms + var(--late)) both,
+    cut-fade 550ms ease-in calc(1600ms + var(--late)) forwards;
+}
+.cut-scythe,
+.cut-trail {
+  position: absolute;
+  inset: -12%;
+  opacity: 0;
+  animation: cut-swing calc(var(--swing-for) + 120ms) cubic-bezier(0.5, 0, 0.6, 1)
+    calc(var(--swing) - 60ms + var(--late)) both;
+}
+.cut-trail {
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 35%, rgb(150 255 220 / 0.75));
+  mask: radial-gradient(closest-side, transparent 45%, #000 70%, #000 92%, transparent);
+}
+.cut-flash {
+  position: absolute;
+  inset: 0;
+  background: #e6fff6;
+  opacity: 0;
+  pointer-events: none;
+  animation: cut-flash 420ms ease-out calc(var(--swing) + 200ms + var(--late));
+}
+.cut-bar {
+  position: absolute;
+  inset-inline: 0;
+  height: 11dvh;
+  min-height: 3rem;
+  background: #000;
+}
+.cut-bar-top {
+  top: 0;
+  animation: cut-bar-top 350ms ease-out var(--late) both;
+}
+.cut-bar-bottom {
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 1.25rem;
+  animation: cut-bar-bottom 350ms ease-out var(--late) both;
+}
+
+@keyframes cut-in {
+  from { opacity: 0; }
+}
+@keyframes cut-out {
+  to { opacity: 0; }
+}
+@keyframes cut-glow {
+  from { opacity: 0; transform: scale(0.4); }
+  45% { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(1.3); }
+}
+@keyframes cut-rise {
+  from { opacity: 0; transform: translateY(45%) scale(0.5); }
+}
+@keyframes cut-fade {
+  to { opacity: 0; transform: translateY(-18%) scale(1.25); }
+}
+@keyframes cut-top {
+  to { opacity: 0; transform: translate(32%, -34%) rotate(24deg); }
+}
+@keyframes cut-bottom {
+  to { opacity: 0; transform: translate(-22%, 30%) rotate(-18deg); }
+}
+@keyframes cut-swing {
+  from { opacity: 0; transform: rotate(-40deg); }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  to { opacity: 0; transform: rotate(400deg); }
+}
+@keyframes cut-flash {
+  25% { opacity: 0.55; }
+}
+@keyframes cut-shake {
+  20% { transform: translate(-1.6%, 1%); }
+  40% { transform: translate(1.4%, -1.2%); }
+  60% { transform: translate(-1%, -0.8%); }
+  80% { transform: translate(0.6%, 0.8%); }
+}
+@keyframes cut-bar-top {
+  from { transform: translateY(-100%); }
+}
+@keyframes cut-bar-bottom {
+  from { transform: translateY(100%); }
+}

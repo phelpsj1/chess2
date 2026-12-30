@@ -180,7 +180,7 @@ export function useRoom(id: string) {
     const before = current.current;
     // Show the player's own move at once. The server still has the final say.
     if (request.type === "action" && before?.state) {
-      setView({ ...before, state: applyAction(before.state, request.action) });
+      setView({ ...before, state: applyAction(before.state, request.action), playedAgo: 0 });
     }
     try {
       const token = localStorage.getItem(tokenKey(id));

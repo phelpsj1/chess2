@@ -66,6 +66,10 @@ interface Props {
   /** The opponent is the computer. */
   computer?: boolean;
   onAction: (action: Action) => void;
+  /** How long ago the last move was played, if another screen may have shown it first. */
+  playedAgo?: number | null;
+  /** Called when a cut scene starts and ends. */
+  onScene?: (playing: boolean) => void;
   /** How the players ended the game themselves, outside the rules engine. */
   ended?: Ended;
   /** Something to answer, shown right under the board on phones. */
@@ -76,7 +80,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, computer, onAction, ended, prompt, next, children }: Props) {
+export function GameScreen({ state, viewer, computer, onAction, playedAgo, onScene, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -105,18 +109,19 @@ export function GameScreen({ state, viewer, computer, onAction, ended, prompt, n
   const over = result.status !== "playing" || !!ended;
   const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
   const [feedbackAsked, setFeedbackAsked] = useState(0);
+  const [inScene, setInScene] = useState(false);
   useEffect(() => {
-    if (!over) return;
+    if (!over || inScene) return;
     const timer = setTimeout(() => setResultPopup("open"), RESULT_DELAY_MS);
     return () => {
       clearTimeout(timer);
       setResultPopup("waiting"); // the server refused the last move, or a new game began
     };
-  }, [over]);
+  }, [over, inScene]);
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
-  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null);
+  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null || inScene);
 
   function select(square: Square | null) {
     setSelected(square);
@@ -257,7 +262,17 @@ export function GameScreen({ state, viewer, computer, onAction, ended, prompt, n
               onSquareClick: ({ square }) => clickSquare(fromName(square)),
             }}
           />
-          <MoveAnimation shown={shown} near={near} dropped={dropped} />
+          <MoveAnimation
+            shown={shown}
+            near={near}
+            dropped={dropped}
+            live={!past}
+            playedAgo={playedAgo ?? 0}
+            onScene={(playing) => {
+              setInScene(playing);
+              onScene?.(playing);
+            }}
+          />
           {promotions.length > 0 && (
             <PromotionPicker
               moves={promotions}

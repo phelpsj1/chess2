@@ -25,12 +25,14 @@ export function ComputerGame({ color }: { color: Color }) {
   const [game, setGame] = useState(() => start(color));
   useKeepOverRefresh("chess2:computer", game, setGame);
   const [resigning, setResigning] = useState(false);
+  const [inScene, setInScene] = useState(false);
   const { you, drafts, state, resigned } = game;
   const over = state !== null && (resigned || getResult(state).status !== "playing");
 
   const play = (action: Action) =>
     setGame((current) => ({ ...current, state: applyAction(current.state!, action) }));
-  useComputer(state && !over && state.turn !== you ? state : null, play);
+  // The computer lets a cut scene finish before it answers
+  useComputer(state && !over && !inScene && state.turn !== you ? state : null, play);
 
   if (!drafts) {
     return (
@@ -51,6 +53,7 @@ export function ComputerGame({ color }: { color: Color }) {
       state={state}
       viewer={you}
       computer
+      onScene={setInScene}
       ended={resigned ? you : null}
       onAction={play}
       next={

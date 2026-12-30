@@ -1,5 +1,6 @@
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Action, type Color, type GameState, type Square, toName } from "@/game";
+import { CutScene, IMPACT_MS, type Scene, SCENE_MS, sceneBetween } from "./CutScene";
 import { type Motion, motionBetween } from "./motion";
 import { boardCode } from "./PieceIcon";
 
@@ -17,24 +18,38 @@ interface Props {
   near: Color;
   /** The last move made by dropping a piece, which is already where it should be. */
   dropped: RefObject<Action | null>;
+  /** The board follows the game, rather than showing an earlier position. Only then are there cut scenes. */
+  live: boolean;
+  /** How long ago the last move was played, for joining a cut scene where the other screens are. */
+  playedAgo: number;
+  /** Called when a cut scene starts and ends. */
+  onScene: (playing: boolean) => void;
 }
 
 /**
  * Plays each change of the board as copies of the pieces on a layer above it. The board underneath
  * already has the new position, so moves can be made while this runs.
  */
-export function MoveAnimation({ shown, near, dropped }: Props) {
+export function MoveAnimation({ shown, near, dropped, live, playedAgo, onScene }: Props) {
   const layer = useRef<HTMLDivElement>(null);
-  const last = useRef(shown);
-  const stop = useRef<() => void>(undefined);
+  const last = useRef({ shown, live });
+  const playing = useRef<Playing>(undefined);
+  const [scene, setScene] = useState<Scene | null>(null);
+  const showScene = (next: Scene | null) => {
+    setScene(next);
+    onScene(next !== null);
+  };
 
   useLayoutEffect(() => {
-    const old = last.current;
-    last.current = shown;
+    const { shown: old, live: wasLive } = last.current;
+    last.current = { shown, live };
     // The server's answer repeats the player's own move, which must not cut its animation short
     const motion = motionBetween(old, shown);
     if (!motion && sameBoard(old, shown)) return;
-    stop.current?.();
+    // Something newer has happened, so it takes over at once. A cut scene never holds up the game.
+    playing.current?.stop();
+    playing.current = undefined;
+    if (scene) showScene(null);
     if (!motion || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     if (dropped.current && dropped.current === shown.lastMove) {
@@ -42,18 +57,42 @@ export function MoveAnimation({ shown, near, dropped }: Props) {
       const [path, ...others] = motion.slides;
       motion.slides = path && path[0] === path.at(-1) ? [path.slice(1), ...others] : others;
     }
-    stop.current = play(layer.current!, motion, old, shown, near);
-  }, [shown, near, dropped]);
+    const next = live && wasLive && playedAgo < IMPACT_MS ? sceneBetween(old, shown, motion, near, playedAgo) : null;
+    if (next) showScene(next);
+    // The blast on the board waits under the cut scene until it lifts
+    playing.current = play(layer.current!, motion, old, shown, near, next ? IMPACT_MS - playedAgo : 0);
+    // Only a new position on the board starts anything
+  }, [shown, near]);
 
-  useLayoutEffect(() => () => stop.current?.(), []);
+  useLayoutEffect(() => () => {
+    playing.current?.stop();
+    onScene(false); // or the computer would wait for a scene that is gone
+  }, []);
+
+  useEffect(() => {
+    if (!scene) return;
+    const timer = setTimeout(() => showScene(null), SCENE_MS - scene.late);
+    return () => clearTimeout(timer);
+  }, [scene]);
 
   return (
-    <div
-      ref={layer}
-      aria-hidden
-      data-testid="motion"
-      className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
-    />
+    <>
+      <div
+        ref={layer}
+        aria-hidden
+        data-testid="motion"
+        className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      />
+      {scene && (
+        <CutScene
+          scene={scene}
+          onSkip={() => {
+            showScene(null);
+            playing.current?.skipWait();
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -63,8 +102,17 @@ const sameBoard = (a: GameState, b: GameState) => {
   return codes(a).every((code, square) => code === other[square]);
 };
 
-/** Starts an animation and returns a function that ends it at once. */
-function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState, near: Color) {
+interface Playing {
+  /** Ends the animation at once. */
+  stop: () => void;
+  /** Starts it now if it is still waiting. */
+  skipWait: () => void;
+}
+
+/** Starts an animation after `wait` milliseconds. Until then the old pieces stay in view. */
+function play(
+  layer: HTMLElement, motion: Motion, old: GameState, now: GameState, near: Color, wait: number,
+): Playing {
   const board = layer.parentElement!;
   const running: Animation[] = [];
   const pieceOn = (square: Square) =>
@@ -91,7 +139,11 @@ function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState
     return element;
   };
   const animate = (element: Element, frames: Keyframe[], options: KeyframeAnimationOptions) =>
-    running.push(element.animate(frames, options));
+    running.push(element.animate(frames, {
+      ...options,
+      delay: wait + Number(options.delay ?? 0),
+      fill: wait > 0 ? "both" : options.fill,
+    }));
 
   // The old pieces are still on the board now, so this is the time to copy the ones that go away
   const oldCodes = codes(old);
@@ -186,9 +238,16 @@ function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState
     });
   }
 
-  return () => {
-    watcher.disconnect();
-    for (const animation of running) animation.cancel();
-    layer.replaceChildren();
+  return {
+    stop() {
+      watcher.disconnect();
+      for (const animation of running) animation.cancel();
+      layer.replaceChildren();
+    },
+    skipWait() {
+      for (const animation of running) {
+        if (Number(animation.currentTime) < wait) animation.currentTime = wait;
+      }
+    },
   };
 }
