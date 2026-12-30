@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
   type Action, blastArea, type Color, fromName,
@@ -8,6 +8,7 @@ import { ArmyList } from "./DraftScreen";
 import { FeedbackButton } from "./FeedbackButton";
 import { GameOverPopup } from "./GameOverPopup";
 import { useHoldRefresh } from "./hotRefresh";
+import { MoveAnimation } from "./MoveAnimation";
 import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
@@ -85,6 +86,9 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
   /** The number of turns played in the earlier position on the board. Null follows the game. */
   const [lookingAt, setLookingAt] = useState<number | null>(null);
 
+  /** The last move made by dropping a piece, which is already where it should be. */
+  const dropped = useRef<Action | null>(null);
+
   const record = useMemo(() => moveRecord(state), [state]);
   const turnCount = record?.turns.length ?? 0;
   const past = record !== null && lookingAt !== null && lookingAt < turnCount;
@@ -129,9 +133,10 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
   }
 
   /** Plays the move from one tile to another, or asks which one if there are several. */
-  function tryMove(from: Square, to: Square): boolean {
+  function tryMove(from: Square, to: Square, byDrop = false): boolean {
     const matches = actions.filter((a) => a.type === "move" && a.from === from && landing(a) === to);
     if (matches.length === 1) {
+      if (byDrop) dropped.current = matches[0];
       play(matches[0]);
       return true;
     }
@@ -234,6 +239,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
               lightSquareStyle: { backgroundColor: "#e6ebe4" },
               darkSquareStyle: { backgroundColor: "#7f9c8f" },
               showNotation: false,
+              showAnimations: false, // MoveAnimation does it, because the board only guesses what moved
               allowDrawingArrows: false, // useMarks does it, so it works by touch and marks tiles too
               arrows,
               canDragPiece: ({ square }) =>
@@ -244,11 +250,11 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
                 if (square) select(fromName(square));
               },
               onPieceDrop: ({ sourceSquare, targetSquare }) =>
-                targetSquare !== null && tryMove(fromName(sourceSquare), fromName(targetSquare)),
+                targetSquare !== null && tryMove(fromName(sourceSquare), fromName(targetSquare), true),
               onSquareClick: ({ square }) => clickSquare(fromName(square)),
             }}
           />
-          {/* Keeps presses from moving pieces or scrolling the page. */}
+          <MoveAnimation shown={shown} near={near} dropped={dropped} />
           {promotions.length > 0 && (
             <PromotionPicker
               moves={promotions}
@@ -260,6 +266,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
               onCancel={() => select(null)}
             />
           )}
+          {/* Keeps presses from moving pieces or scrolling the page. */}
           {drawing && <div className="absolute inset-0 z-30 cursor-crosshair touch-none" />}
         </div>
         <DeadPieces state={shown} color={near} />
