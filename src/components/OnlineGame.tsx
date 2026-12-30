@@ -23,7 +23,11 @@ export function OnlineGame({ id }: { id: string }) {
   return (
     <>
       {(offline || notice) && (
-        <p role="status" className="bg-ink px-4 py-2 text-center text-white">
+        // Losing the connection is brief on phones, so it must not push the board around.
+        <p
+          role="status"
+          className={`bg-ink px-4 py-2 text-center text-white ${offline ? "fixed inset-x-0 top-0 z-10" : ""}`}
+        >
           {offline ? "Connection lost. Reconnecting…" : notice}
         </p>
       )}
@@ -132,14 +136,20 @@ function ShareLink() {
   return (
     <div className="rounded-md border border-line bg-white p-4 text-left">
       <label htmlFor="share" className="font-medium">Send this link to your opponent</label>
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex flex-wrap gap-2">
         <input
           id="share"
           readOnly
           value={url}
           onFocus={(event) => event.target.select()}
-          className="min-w-0 flex-1 rounded-md border border-line px-3 py-2"
+          className="min-w-40 flex-1 rounded-md border border-line px-3 py-2"
         />
+        {"share" in navigator && (
+          // Closing the share sheet rejects, which is fine.
+          <button className="btn-primary" onClick={() => navigator.share({ url }).catch(() => {})}>
+            Share
+          </button>
+        )}
         <button
           className="btn"
           onClick={async () => {
