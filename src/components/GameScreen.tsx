@@ -1,11 +1,14 @@
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
-  type Action, blastArea, blastGivesCheck, checkers, type Color, fromName,
+  type Action, blastArea, type Color, fromName,
   type GameState, getResult, legalActions, type Result, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
 import { COLOR_NAME, PIECE_NAME } from "./labels";
+import { MoveHistory } from "./MoveHistory";
+import { moveRecord } from "./moveRecord";
+import { useStartAtTop } from "./useStartAtTop";
 import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
 
 /** Where a piece is dropped to play a move. For an Outrider's double jump, the second tile. */
@@ -42,6 +45,7 @@ interface Props {
 }
 
 export function GameScreen({ state, viewer, onAction, outcome, children }: Props) {
+  useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
   /** Moves that share a landing tile, waiting for the player to pick one. */
@@ -49,22 +53,32 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   /** A special action waiting for confirmation. */
   const [unconfirmed, setUnconfirmed] = useState<Action | null>(null);
 
+  /** The number of turns played in the earlier position on the board. Null follows the game. */
+  const [lookingAt, setLookingAt] = useState<number | null>(null);
+
+  const record = useMemo(() => moveRecord(state), [state]);
+  const turnCount = record?.turns.length ?? 0;
+  const past = record !== null && lookingAt !== null && lookingAt < turnCount;
+  /** The position on the board: the game as it stands, or an earlier one. */
+  const shown = !past ? state : lookingAt === 0 ? record.start : record.turns[lookingAt - 1].state;
+
   const actions = useMemo(() => legalActions(state), [state]);
   const result = useMemo(() => getResult(state), [state]);
   const canAct =
-    result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
+    !past && result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
-  const checking = useMemo(
-    () => (state.pending ? [] : checkers(state, state.turn)),
-    [state],
-  );
 
   function select(square: Square | null) {
     setSelected(square);
     setSwapping(false);
     setChoices([]);
     setUnconfirmed(null);
+  }
+
+  function look(at: number) {
+    select(null);
+    setLookingAt(at < turnCount ? at : null);
   }
 
   function play(action: Action) {
@@ -123,6 +137,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   // Highlights, listed with the topmost first on each tile
   const layers: Record<string, string[]> = {};
   const paint = (squares: Iterable<Square>, layer: string) => {
+    if (past && layer !== LAST) return; // the other marks belong to the current position
     for (const square of squares) (layers[toName(square)] ??= []).push(layer);
   };
   if (!unconfirmed) {
@@ -135,37 +150,22 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   if (unconfirmed?.type === "blast") {
     paint(blastArea(unconfirmed.from, radiusOf(state, unconfirmed.from)!), DANGER);
   }
-  const danger = new Set(checking);
-  for (const from of checking) {
-    const radius = radiusOf(state, from);
-    if (radius && blastGivesCheck(state, from, radius)) {
-      blastArea(from, radius).forEach((square) => danger.add(square));
-    }
-  }
-  paint(danger, DANGER);
-  if (checking.length) {
-    paint([state.board.findIndex((p) => p?.type === "k" && p.color === state.turn)], DANGER);
-  }
-  paint(touched(state.lastMove), LAST);
+  paint(touched(shown.lastMove), LAST);
   const squareStyles: Record<string, CSSProperties> = Object.fromEntries(
     Object.entries(layers).map(([name, images]) => [name, { backgroundImage: images.join(", ") }]),
   );
 
   const position: PositionDataType = {};
-  state.board.forEach((piece, square) => {
-    if (piece) position[toName(square)] = { pieceType: boardCode(piece) };
-  });
-
-  const blastCheck = checking.some((from) => {
-    const radius = radiusOf(state, from);
-    return radius && blastGivesCheck(state, from, radius);
+  shown.board.forEach((piece, square) => {
+    if (piece) position[toName(square)] = { pieceType: boardCode(shown, piece) };
   });
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:py-8">
-      <div className="mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0">
-        <DeadPieces state={state} color={far} />
-        <div data-testid="board" className="my-2">
+    <main className="mx-auto grid max-w-6xl gap-x-6 gap-y-2 px-4 py-2 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] wide:grid-rows-[auto_1fr] lg:gap-y-5 lg:py-8 short:grid-cols-[auto_minmax(0,1fr)] short:py-1">
+      <div className="row-start-2 mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0 wide:row-span-2 wide:row-start-1 short:w-[calc(100dvh-5rem)] short:max-w-[60vw]">
+        <DeadPieces state={shown} color={far} />
+        <div data-testid="board" className="relative mb-4 select-none">
+          <Coordinates near={near} />
           <Chessboard
             options={{
               id: "game",
@@ -175,8 +175,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
               squareStyles,
               lightSquareStyle: { backgroundColor: "#e6ebe4" },
               darkSquareStyle: { backgroundColor: "#7f9c8f" },
-              darkSquareNotationStyle: { color: "#e6ebe4" },
-              lightSquareNotationStyle: { color: "#5b786b" },
+              showNotation: false,
               allowDrawingArrows: false,
               canDragPiece: ({ square }) =>
                 square !== null && canAct && !state.pending &&
@@ -188,22 +187,17 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
             }}
           />
         </div>
-        <DeadPieces state={state} color={near} />
+        <DeadPieces state={shown} color={near} />
       </div>
 
-      <aside className="space-y-5">
-        <div aria-live="polite">
-          <h1 data-testid="headline" className="text-2xl font-semibold tracking-tight">
+      <aside className="contents">
+        <div aria-live="polite" className="wide:col-start-2">
+          <h1 data-testid="headline" className="text-xl lg:text-2xl font-semibold tracking-tight">
             {outcome ?? headline(state, result, viewer)}
           </h1>
-          <p className="mt-1 min-h-6 text-muted">
-            {result.status === "playing" && !outcome && checking.length > 0 &&
-              (blastCheck
-                ? "Check. The king is inside the marked blast radius."
-                : "Check.")}
-          </p>
         </div>
 
+        <div className="space-y-5 wide:col-start-2">
         {canAct && <ActionPanel
           state={state}
           selected={selected}
@@ -218,6 +212,16 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
           onCancel={() => select(selected)}
         />}
 
+        {record && (
+          <MoveHistory turns={record.turns} at={past ? lookingAt : turnCount} onGo={look} />
+        )}
+        {past && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>You’re looking at an earlier position.</p>
+            <button className="btn-primary" onClick={() => look(turnCount)}>Back to the game</button>
+          </div>
+        )}
+
         {(["w", "b"] as const).map((color) => (
           <details key={color} className="border-t border-line pt-3">
             <summary className="cursor-pointer font-medium">{COLOR_NAME[color]}&rsquo;s powers</summary>
@@ -226,6 +230,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
         ))}
 
         {children}
+        </div>
       </aside>
     </main>
   );
@@ -301,7 +306,7 @@ function ActionPanel(props: {
   onCancel: () => void;
 }) {
   const { state, selected, choices, unconfirmed, specials, onPlay, onCancel } = props;
-  if (state.pending) return <p>Click one of the two marked tiles. Then take your turn.</p>;
+  if (state.pending) return <p>Choose one of the two marked tiles. Then take your turn.</p>;
 
   const cancel = <button className="btn" onClick={onCancel}>Cancel</button>;
   if (choices.length > 0) {
@@ -331,7 +336,7 @@ function ActionPanel(props: {
   if (props.swapping) {
     return (
       <div>
-        <p>Click one of your marked pieces to sacrifice it and move the queen there.</p>
+        <p>Choose one of your marked pieces to sacrifice it and move the queen there.</p>
         <div className="mt-3">{cancel}</div>
       </div>
     );
@@ -340,17 +345,22 @@ function ActionPanel(props: {
   const piece = selected === null ? null : state.board[selected];
   if (!piece) return null;
   const { name, text } = variantOf(state, piece);
+  // On phones the buttons come first, so they stay on screen under the board.
   return (
-    <div>
+    <div className="flex flex-col gap-3">
       <div className="flex gap-3">
-        <PieceIcon color={piece.color} type={piece.type} />
+        <PieceIcon
+          color={piece.color}
+          type={piece.type}
+          power={piece.type === "k" ? undefined : state.drafts[piece.color][piece.type]}
+        />
         <div>
           <div className="font-semibold">{name}</div>
           <p className="text-sm text-muted">{text}</p>
         </div>
       </div>
       {(specials.length > 0 || props.canSwap) && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="order-first flex flex-wrap gap-2 lg:order-none">
           {specials.map((action) => {
             const { label } = describe(state, action);
             return (
@@ -366,15 +376,41 @@ function ActionPanel(props: {
   );
 }
 
+/** Tile names around the board, where no piece can cover them. */
+function Coordinates({ near }: { near: Color }) {
+  const files = [..."abcdefgh"];
+  const ranks = [..."87654321"];
+  if (near === "b") {
+    files.reverse();
+    ranks.reverse();
+  }
+  return (
+    <div aria-hidden className="text-[0.625rem] leading-none text-muted">
+      <div className="absolute inset-y-0 right-full mr-1 flex flex-col">
+        {ranks.map((rank) => <span key={rank} className="flex flex-1 items-center">{rank}</span>)}
+      </div>
+      <div className="absolute inset-x-0 top-full mt-1 flex">
+        {files.map((file) => <span key={file} className="flex-1 text-center">{file}</span>)}
+      </div>
+    </div>
+  );
+}
+
 function DeadPieces({ state, color }: { state: GameState; color: Color }) {
   const order = "qrbnp";
   const dead = [...state.dead[color]].sort((a, b) => order.indexOf(a) - order.indexOf(b));
   return (
-    <div className="flex h-7 items-center text-sm text-muted">
+    <div className="flex h-6 items-center text-sm lg:h-8 text-muted">
       <span className="mr-2">{COLOR_NAME[color]}&rsquo;s dead:</span>
       {dead.length === 0 && "none"}
       {dead.map((type, index) => (
-        <PieceIcon key={index} color={color} type={type} className="-mr-1.5 size-6" />
+        <PieceIcon
+          key={index}
+          color={color}
+          type={type}
+          power={type === "k" ? undefined : state.drafts[color][type]}
+          className="-mr-1.5 size-6"
+        />
       ))}
     </div>
   );
