@@ -58,6 +58,7 @@ Players can draw arrows and mark tiles (`src/components/useMarks.ts`), by right 
 - Vercel sockets close at the function time limit and players may be on different instances, so clients must reconnect and reload state from Redis.
 - Clients poll `/api/rooms/[id]` instead of holding a socket. Polling slows down in quiet games and stops in hidden tabs, to stay within free plan limits.
 - `src/server/room.ts` holds the room rules and is pure. `viewFor` is the only thing sent to clients.
+- A game's code is its id in the link: 6 characters, set in `src/gameCode.ts`. Games made before this have longer ids, which must keep working.
 - Each save checks the version it read, so two requests at once cannot overwrite each other.
 - A player's seat is a secret token in their browser's local storage. Only its hash is stored.
 - `src/server/limit.ts` caps new games per network per hour. Players at joeis.here come through a Cloudflare Worker, so it must send `x-player-address` (from `cf-connecting-ip`) and `x-proxy-secret` (matching `PROXY_SECRET` in Vercel). Without them they all share one limit. Upstash bills each call inside a Lua script as its own command, so keep commands per request low.
