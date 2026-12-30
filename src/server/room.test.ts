@@ -35,6 +35,7 @@ describe("seats", () => {
   it("refuses everything from strangers", () => {
     const requests: RoomRequest[] = [
       { type: "draft", picks: WHITE }, { type: "resign" }, { type: "rematch" },
+      { type: "offerDraw" }, { type: "answerDraw", accept: true },
       { type: "action", action: move("e2", "e4"), version: 1 },
     ];
     for (const request of requests) {
@@ -118,6 +119,61 @@ describe("ending", () => {
     expect(again.seats).toEqual({ w: "black", b: "white" });
     expect(again.state).toBeNull();
     expect(again.picks).toEqual({ w: null, b: null });
+  });
+});
+
+describe("draw offers", () => {
+  const offer = (room: Room, seat: string, version = 1) => handle(room, version, seat, { type: "offerDraw" });
+  const answer = (room: Room, seat: string, accept: boolean) =>
+    handle(room, 2, seat, { type: "answerDraw", accept });
+  const play = (room: Room, seat: string, from: string, to: string, version: number, seen = version) =>
+    handle(room, version, seat, { type: "action", action: move(from, to), version: seen });
+  const drawIn = (room: Room) => viewFor(room, 1, "white").draw;
+
+  it("ends the game when accepted, and allows a rematch", () => {
+    const room = answer(offer(started(), "black"), "white", true);
+    expect(drawIn(room)).toMatchObject({ agreed: true, offeredBy: null });
+    expect(() => act(room, "white", "e2", "e4")).toThrow("no game");
+    expect(() => handle(room, 1, "white", { type: "resign" })).toThrow("no game");
+    expect(handle(room, 1, "white", { type: "rematch" }).rematch.w).toBe(true);
+  });
+
+  it("cannot be accepted by the player who offered, or without an offer", () => {
+    expect(() => answer(offer(started(), "white"), "white", true)).toThrow("no draw offer");
+    expect(() => answer(started(), "white", true)).toThrow("no draw offer");
+    expect(() => offer(joined(), "white")).toThrow("no game");
+  });
+
+  it("agrees a draw when both players offer", () => {
+    expect(drawIn(offer(offer(started(), "white"), "black", 2)).agreed).toBe(true);
+  });
+
+  it("goes on after a decline, with no new offer until the player has moved", () => {
+    const declined = answer(offer(started(), "white"), "black", false);
+    expect(drawIn(declined)).toEqual({ offeredBy: null, asked: { w: true, b: false }, agreed: false });
+    expect(() => offer(declined, "white", 3)).toThrow("after your next move");
+    const moved = play(declined, "white", "e2", "e4", 3);
+    expect(drawIn(offer(moved, "white", 4)).offeredBy).toBe("w");
+  });
+
+  it("stands when the player who offered moves, and lapses when the opponent does", () => {
+    const moved = play(offer(started(), "white"), "white", "e2", "e4", 2);
+    expect(drawIn(moved).offeredBy).toBe("w");
+    expect(drawIn(play(moved, "black", "e7", "e6", 3)).offeredBy).toBeNull();
+  });
+
+  it("does not refuse a move sent before the offer was seen, and keeps the offer", () => {
+    const room = play(offer(started(), "black", 4), "white", "e2", "e4", 5, 4);
+    expect(room.state?.turn).toBe("b");
+    expect(drawIn(room).offeredBy).toBe("b");
+    // A version from before the last move is still too old.
+    expect(() => play(offer(room, "white", 6), "black", "e7", "e6", 7, 5)).toThrow();
+  });
+
+  it("works in games saved before draws could be offered", () => {
+    const { draw: _, ...old } = started();
+    expect(drawIn(old).agreed).toBe(false);
+    expect(drawIn(offer(old, "white")).offeredBy).toBe("w");
   });
 });
 
