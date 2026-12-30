@@ -1,0 +1,164 @@
+"use client";
+
+import Link from "next/link";
+import { type ReactNode, useState } from "react";
+import { type Color, getResult } from "@/game";
+import type { RoomView } from "@/server/room";
+import { DraftPicker, Reveal } from "./DraftScreen";
+import { GameScreen } from "./GameScreen";
+import { COLOR_NAME } from "./labels";
+import { useRoom } from "./useRoom";
+
+export function OnlineGame({ id }: { id: string }) {
+  const room = useRoom(id);
+  const { view, fatal, offline, notice } = room;
+
+  if (fatal) {
+    return (
+      <Message title={fatal}>
+        <Link className="btn-primary mt-6" href="/">Start a new game</Link>
+      </Message>
+    );
+  }
+  return (
+    <>
+      {(offline || notice) && (
+        <p role="status" className="bg-ink px-4 py-2 text-center text-white">
+          {offline ? "Connection lost. Reconnecting…" : notice}
+        </p>
+      )}
+      {view ? <Stage {...room} view={view} /> : <Message title="Loading game…" />}
+    </>
+  );
+}
+
+type StageProps = Omit<ReturnType<typeof useRoom>, "view"> & { view: RoomView };
+
+function Stage({ view, busy, send }: StageProps) {
+  /** The game whose reveal screen has been closed, so a rematch shows its own. */
+  const [seenReveal, setSeenReveal] = useState<string | null>(null);
+  const { you, joined, locked, state } = view;
+  const full = joined.w && joined.b;
+
+  if (!you && !full) {
+    const free: Color = joined.w ? "b" : "w";
+    return (
+      <Message title="You’ve been invited to Chess Two">
+        <p className="mt-2 text-muted">You’ll play {COLOR_NAME[free]} and draft your powers first.</p>
+        <button className="btn-primary mt-6" disabled={busy} onClick={() => send({ type: "join" })}>
+          Join game
+        </button>
+      </Message>
+    );
+  }
+
+  if (!state) {
+    if (!you) return <Message title="Both players are drafting">You’re watching this game.</Message>;
+    if (!locked[you]) {
+      return (
+        <>
+          {!full && <div className="mx-auto max-w-5xl px-4 pt-6"><ShareLink /></div>}
+          <DraftPicker
+            key={you}
+            color={you}
+            busy={busy}
+            onDone={(picks) => send({ type: "draft", picks })}
+          />
+        </>
+      );
+    }
+    return (
+      <Message title={full ? "Your opponent is still drafting" : "Waiting for your opponent"}>
+        <p className="mt-2 text-muted">Your picks are locked in. This page updates by itself.</p>
+        {!full && <div className="mt-6 w-full"><ShareLink /></div>}
+      </Message>
+    );
+  }
+
+  const gameKey = JSON.stringify([you, state.drafts]);
+  const untouched = state.lastMove === null && view.resigned === null;
+  if (you && untouched && seenReveal !== gameKey) {
+    return <Reveal drafts={state.drafts} onStart={() => setSeenReveal(gameKey)} />;
+  }
+
+  const over = view.resigned !== null || getResult(state).status !== "playing";
+  return (
+    <GameScreen
+      state={state}
+      viewer={you}
+      outcome={
+        view.resigned
+          ? `${COLOR_NAME[view.resigned]} resigned. ${COLOR_NAME[view.resigned === "w" ? "b" : "w"]} wins`
+          : undefined
+      }
+      onAction={(action) => send({ type: "action", action, version: view.version })}
+    >
+      {!you && <p className="text-muted">You’re watching this game.</p>}
+      {you && !over && (
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => confirm("Resign this game?") && send({ type: "resign" })}
+        >
+          Resign
+        </button>
+      )}
+      {you && over && <Rematch view={view} you={you} busy={busy} onAsk={() => send({ type: "rematch" })} />}
+    </GameScreen>
+  );
+}
+
+function Rematch({ view, you, busy, onAsk }: {
+  view: RoomView;
+  you: Color;
+  busy: boolean;
+  onAsk: () => void;
+}) {
+  if (view.rematch[you]) return <p className="text-muted">Waiting for your opponent to accept a rematch.</p>;
+  const asked = view.rematch[you === "w" ? "b" : "w"];
+  return (
+    <div>
+      {asked && <p className="mb-2">Your opponent wants a rematch.</p>}
+      <button className="btn-primary" disabled={busy} onClick={onAsk}>
+        {asked ? "Accept rematch" : "Rematch with colors swapped"}
+      </button>
+    </div>
+  );
+}
+
+function ShareLink() {
+  const [copied, setCopied] = useState(false);
+  const url = window.location.href;
+  return (
+    <div className="rounded-md border border-line bg-white p-4 text-left">
+      <label htmlFor="share" className="font-medium">Send this link to your opponent</label>
+      <div className="mt-2 flex gap-2">
+        <input
+          id="share"
+          readOnly
+          value={url}
+          onFocus={(event) => event.target.select()}
+          className="min-w-0 flex-1 rounded-md border border-line px-3 py-2"
+        />
+        <button
+          className="btn"
+          onClick={async () => {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+          }}
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Message({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-4 text-center">
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      {children}
+    </main>
+  );
+}

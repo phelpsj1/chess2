@@ -1,7 +1,7 @@
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
-  type Action, applyAction, blastArea, blastGivesCheck, checkers, type Color, fromName,
+  type Action, blastArea, blastGivesCheck, checkers, type Color, fromName,
   type GameState, getResult, legalActions, type Result, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
@@ -30,9 +30,19 @@ const PICKABLE = fill("rgb(20 130 110 / 0.55)");
 const MOVE_DOT = "radial-gradient(circle, rgb(16 60 52 / 0.55) 21%, transparent 23%)";
 const CAPTURE_RING = "radial-gradient(circle, transparent 60%, rgb(16 60 52 / 0.6) 62%)";
 
-export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGame: () => void }) {
-  const [state, setState] = useState(initial);
-  const [selected, setSelected] = useState<Square | null>(null);
+interface Props {
+  state: GameState;
+  /** Whose pieces this screen may move. `both` is two people sharing one device. */
+  viewer: Color | "both" | null;
+  onAction: (action: Action) => void;
+  /** Replaces the headline when the game ended for a reason outside the rules engine. */
+  outcome?: string;
+  /** Extra controls below the powers. */
+  children?: ReactNode;
+}
+
+export function GameScreen({ state, viewer, onAction, outcome, children }: Props) {
+  const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
   /** Moves that share a landing tile, waiting for the player to pick one. */
   const [choices, setChoices] = useState<Action[]>([]);
@@ -41,6 +51,10 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
 
   const actions = useMemo(() => legalActions(state), [state]);
   const result = useMemo(() => getResult(state), [state]);
+  const canAct =
+    result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
+  const selected = canAct ? chosen : null;
+  const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const checking = useMemo(
     () => (state.pending ? [] : checkers(state, state.turn)),
     [state],
@@ -54,7 +68,7 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
   }
 
   function play(action: Action) {
-    setState(applyAction(state, action));
+    onAction(action);
     select(null);
   }
 
@@ -73,6 +87,7 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
   }
 
   function clickSquare(square: Square) {
+    if (!canAct) return;
     if (state.pending) {
       const pick = actions.find((a) => a.type === "chooseReviveTile" && a.tile === square);
       if (pick) play(pick);
@@ -87,7 +102,7 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
       tryMove(selected, square);
       return;
     }
-    const own = state.board[square]?.color === state.turn && result.status === "playing";
+    const own = state.board[square]?.color === state.turn;
     select(own && square !== selected ? square : null);
   }
 
@@ -149,11 +164,12 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
   return (
     <main className="mx-auto grid max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:py-8">
       <div className="mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0">
-        <DeadPieces state={state} color="b" />
+        <DeadPieces state={state} color={far} />
         <div data-testid="board" className="my-2">
           <Chessboard
             options={{
               id: "game",
+              boardOrientation: near === "w" ? "white" : "black",
               position,
               pieces: boardPieces,
               squareStyles,
@@ -163,7 +179,7 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
               lightSquareNotationStyle: { color: "#5b786b" },
               allowDrawingArrows: false,
               canDragPiece: ({ square }) =>
-                square !== null && result.status === "playing" && !state.pending &&
+                square !== null && canAct && !state.pending &&
                 state.board[fromName(square)]?.color === state.turn,
               onPieceDrag: ({ square }) => square && select(fromName(square)),
               onPieceDrop: ({ sourceSquare, targetSquare }) =>
@@ -172,21 +188,23 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
             }}
           />
         </div>
-        <DeadPieces state={state} color="w" />
+        <DeadPieces state={state} color={near} />
       </div>
 
       <aside className="space-y-5">
         <div aria-live="polite">
-          <h1 className="text-2xl font-semibold tracking-tight">{headline(state, result)}</h1>
+          <h1 data-testid="headline" className="text-2xl font-semibold tracking-tight">
+            {outcome ?? headline(state, result, viewer)}
+          </h1>
           <p className="mt-1 min-h-6 text-muted">
-            {result.status === "playing" && checking.length > 0 &&
+            {result.status === "playing" && !outcome && checking.length > 0 &&
               (blastCheck
                 ? "Check. The king is inside the marked blast radius."
                 : "Check.")}
           </p>
         </div>
 
-        <ActionPanel
+        {canAct && <ActionPanel
           state={state}
           selected={selected}
           swapping={swapping}
@@ -198,7 +216,7 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
           onAsk={setUnconfirmed}
           onSwap={() => setSwapping(true)}
           onCancel={() => select(selected)}
-        />
+        />}
 
         {(["w", "b"] as const).map((color) => (
           <details key={color} className="border-t border-line pt-3">
@@ -207,14 +225,7 @@ export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGa
           </details>
         ))}
 
-        <button
-          className="btn"
-          onClick={() => {
-            if (result.status !== "playing" || confirm("Leave this game and draft again?")) onNewGame();
-          }}
-        >
-          New game
-        </button>
+        {children}
       </aside>
     </main>
   );
@@ -224,8 +235,11 @@ function radiusOf(state: GameState, square: Square): number | undefined {
   return variantOf(state, state.board[square]!).blastRadius;
 }
 
-function headline(state: GameState, result: Result): string {
+function headline(state: GameState, result: Result, viewer: Props["viewer"]): string {
+  const mine = viewer === state.turn;
   if (state.pending) {
+    if (mine) return "Choose where your opponent’s queen returns";
+    if (viewer !== "both") return `${COLOR_NAME[state.turn]} is choosing where the queen returns`;
     return `${COLOR_NAME[state.turn]}, choose where ${COLOR_NAME[state.pending.color]}’s queen returns`;
   }
   switch (result.status) {
@@ -233,7 +247,7 @@ function headline(state: GameState, result: Result): string {
     case "stalemate": return "Draw by stalemate";
     case "threefold": return "Draw by repetition";
     case "fiftyMove": return "Draw by the 50-move rule";
-    case "playing": return `${COLOR_NAME[state.turn]} to move`;
+    case "playing": return mine ? "Your turn" : `${COLOR_NAME[state.turn]} to move`;
   }
 }
 

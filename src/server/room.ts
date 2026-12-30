@@ -1,0 +1,136 @@
+import {
+  type Action, applyAction, type Color, type Draft, draftOptions, type DraftType, type GameState,
+  getResult, legalActions, newGame,
+} from "@/game";
+
+/** Everything stored for one share link. Never send this to a client; use `viewFor`. */
+export interface Room {
+  /** Hashes of the secret tokens that prove who sits where. */
+  seats: Record<Color, string | null>;
+  picks: Record<Color, Draft | null>;
+  state: GameState | null;
+  resigned: Color | null;
+  rematch: Record<Color, boolean>;
+}
+
+/** What one visitor may know. */
+export interface RoomView {
+  version: number;
+  /** Null for someone watching. */
+  you: Color | null;
+  joined: Record<Color, boolean>;
+  locked: Record<Color, boolean>;
+  state: GameState | null;
+  resigned: Color | null;
+  rematch: Record<Color, boolean>;
+}
+
+export type RoomRequest =
+  | { type: "join" }
+  | { type: "draft"; picks: Draft }
+  | { type: "action"; action: Action; version: number }
+  | { type: "resign" }
+  | { type: "rematch" };
+
+/** A request the rules of the room do not allow. */
+export class Refused extends Error {
+  constructor(message: string, readonly status = 409) {
+    super(message);
+  }
+}
+
+const TYPES: DraftType[] = ["p", "r", "n", "b", "q"];
+const neither = () => ({ w: false, b: false });
+
+export function newRoom(color: Color, seat: string): Room {
+  return {
+    seats: { w: null, b: null, [color]: seat },
+    picks: { w: null, b: null },
+    state: null,
+    resigned: null,
+    rematch: neither(),
+  };
+}
+
+export function seatOf(room: Room, seat: string | null): Color | null {
+  if (seat === null) return null;
+  return room.seats.w === seat ? "w" : room.seats.b === seat ? "b" : null;
+}
+
+export function viewFor(room: Room, version: number, seat: string | null): RoomView {
+  return {
+    version,
+    you: seatOf(room, seat),
+    joined: { w: room.seats.w !== null, b: room.seats.b !== null },
+    // Only whether each side is done. The picks appear in `state` once both are.
+    locked: { w: room.picks.w !== null, b: room.picks.b !== null },
+    state: room.state,
+    resigned: room.resigned,
+    rematch: room.rematch,
+  };
+}
+
+/** Checks picks from a client and drops anything unexpected. `basic` is not draftable. */
+function readDraft(picks: unknown): Draft {
+  const given = (picks ?? {}) as Record<string, unknown>;
+  const entries = TYPES.map((type) => {
+    const id = given[type];
+    if (!(draftOptions(type) as unknown[]).includes(id)) throw new Refused("Invalid draft", 400);
+    return [type, id];
+  });
+  return Object.fromEntries(entries) as Draft;
+}
+
+const canonical = (action: unknown) =>
+  JSON.stringify(Object.entries((action ?? {}) as object).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+/** The engine's own copy of the requested action, or null if it is not legal. */
+function findLegal(state: GameState, action: unknown): Action | null {
+  const wanted = canonical(action);
+  return legalActions(state).find((legal) => canonical(legal) === wanted) ?? null;
+}
+
+const isOver = (room: Room) =>
+  room.resigned !== null || (room.state !== null && getResult(room.state).status !== "playing");
+
+/** Applies a request and returns the new room. Never changes its input. */
+export function handle(room: Room, version: number, seat: string, request: RoomRequest): Room {
+  const you = seatOf(room, seat);
+
+  if (request.type === "join") {
+    if (you) return room;
+    const free = (["w", "b"] as const).find((color) => room.seats[color] === null);
+    if (!free) throw new Refused("This game already has two players");
+    return { ...room, seats: { ...room.seats, [free]: seat } };
+  }
+  if (!you) throw new Refused("You are not a player in this game", 403);
+
+  switch (request.type) {
+    case "draft": {
+      if (room.picks[you]) throw new Refused("Your picks are already locked in");
+      const picks = { ...room.picks, [you]: readDraft(request.picks) };
+      const { w, b } = picks;
+      return { ...room, picks, state: w && b ? newGame({ w, b }) : null };
+    }
+    case "action": {
+      if (!room.state || isOver(room)) throw new Refused("There is no game in progress");
+      if (request.version !== version) throw new Refused("The game has moved on");
+      if (room.state.turn !== you) throw new Refused("It is not your turn");
+      const action = findLegal(room.state, request.action);
+      if (!action) throw new Refused("That is not a legal action", 400);
+      return { ...room, state: applyAction(room.state, action) };
+    }
+    case "resign":
+      if (!room.state || isOver(room)) throw new Refused("There is no game in progress");
+      return { ...room, resigned: you };
+    case "rematch": {
+      if (!isOver(room)) throw new Refused("The game is not over");
+      const rematch = { ...room.rematch, [you]: true };
+      if (!rematch.w || !rematch.b) return { ...room, rematch };
+      // Both agreed: swap colors and draft again.
+      return { ...newRoom("w", room.seats.b!), seats: { w: room.seats.b, b: room.seats.w } };
+    }
+    default:
+      throw new Refused("Unknown request", 400);
+  }
+}

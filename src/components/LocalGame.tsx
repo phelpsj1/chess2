@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type Color, type Draft, type GameState, newGame } from "@/game";
+import { applyAction, type Color, type Draft, type GameState, getResult, newGame } from "@/game";
 import { DraftPicker, PassDevice, Reveal } from "./DraftScreen";
 import { GameScreen } from "./GameScreen";
 
@@ -10,9 +10,9 @@ type Phase =
   | { name: "pass"; white: Draft }
   | { name: "draft"; color: "b"; white: Draft }
   | { name: "reveal"; drafts: Record<Color, Draft> }
-  | { name: "game"; initial: GameState };
+  | { name: "game"; state: GameState };
 
-export function ChessTwo() {
+export function LocalGame() {
   const [phase, setPhase] = useState<Phase>({ name: "draft", color: "w" });
 
   switch (phase.name) {
@@ -38,15 +38,30 @@ export function ChessTwo() {
       return (
         <Reveal
           drafts={phase.drafts}
-          onStart={() => setPhase({ name: "game", initial: newGame(phase.drafts) })}
+          onStart={() => setPhase({ name: "game", state: newGame(phase.drafts) })}
         />
       );
     case "game":
       return (
         <GameScreen
-          initial={phase.initial}
-          onNewGame={() => setPhase({ name: "draft", color: "w" })}
-        />
+          state={phase.state}
+          viewer="both"
+          onAction={(action) =>
+            setPhase({ name: "game", state: applyAction(phase.state, action) })
+          }
+        >
+          <button
+            className="btn"
+            onClick={() => {
+              const over = getResult(phase.state).status !== "playing";
+              if (over || confirm("Leave this game and draft again?")) {
+                setPhase({ name: "draft", color: "w" });
+              }
+            }}
+          >
+            New game
+          </button>
+        </GameScreen>
       );
   }
 }

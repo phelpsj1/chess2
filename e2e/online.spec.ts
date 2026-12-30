@@ -1,0 +1,152 @@
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { army, Board, draft, PLAIN } from "./helpers";
+
+/** Two people in separate browsers. White creates the link and Black joins. */
+async function twoPlayers(browser: Browser) {
+  const [white, black] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
+  await white.goto("/");
+  await white.getByText("White", { exact: true }).click();
+  await white.getByRole("button", { name: "Create a share link" }).click();
+  const link = await white.getByLabel("Send this link to your opponent").inputValue();
+  await black.goto(link);
+  await black.getByRole("button", { name: "Join game" }).click();
+  await expect(black.getByText("Black, draft your army")).toBeVisible();
+  return { white, black, link };
+}
+
+async function startOnline(browser: Browser, whiteArmy = PLAIN, blackArmy = PLAIN) {
+  const { white, black, link } = await twoPlayers(browser);
+  await draft(white, whiteArmy);
+  await draft(black, blackArmy);
+  await Promise.all([white, black].map((p) => p.getByRole("button", { name: "Start game" }).click()));
+  return { white: new Board(white), black: new Board(black), link };
+}
+
+const resign = async (page: Page) => {
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Resign" }).click();
+};
+
+test("a full game by share link, then a rematch with colors swapped", async ({ browser }) => {
+  const { white, black } = await startOnline(browser, army({ b: "Zealot" }));
+  await expect(white.headline()).toHaveText("Your turn");
+  await expect(black.headline()).toHaveText("White to move");
+  // Black sees the board from their own side.
+  const [a8, a1] = await Promise.all(["a8", "a1"].map((t) => black.tile(t).boundingBox()));
+  expect(a8!.y).toBeGreaterThan(a1!.y);
+
+  await white.play("f2f3");
+  await expect(black.headline()).toHaveText("Your turn");
+  await black.expectPiece("f3", "wP");
+  await black.play("e7e5");
+  await expect(white.headline()).toHaveText("Your turn");
+  await white.play("g2g4");
+  await expect(black.headline()).toHaveText("Your turn");
+  await black.play("d8h4");
+  for (const player of [white, black]) {
+    await expect(player.headline()).toHaveText("Checkmate. Black wins");
+  }
+
+  await white.press("Rematch with colors swapped");
+  await expect(white.page.getByText("Waiting for your opponent to accept")).toBeVisible();
+  await black.press("Accept rematch");
+  await expect(white.page.getByText("Black, draft your army")).toBeVisible();
+  await expect(black.page.getByText("White, draft your army")).toBeVisible();
+});
+
+test("picks stay secret until both are locked in, even in network traffic", async ({ browser }) => {
+  const { white, black } = await twoPlayers(browser);
+  const received: string[] = [];
+  black.on("response", async (r) => {
+    if (r.url().includes("/api/")) received.push(await r.text().catch(() => ""));
+  });
+  await draft(white, ["Scion", "Garrison", "Outrider", "Zealot", "Regent"]);
+  await expect(white.getByText("Your opponent is still drafting")).toBeVisible();
+  await expect.poll(() => received.some((text) => text.includes('"w":true,"b":false'))).toBe(true);
+  expect(received.join().toLowerCase()).not.toMatch(/scion|garrison|outrider|zealot|regent/);
+  await draft(black, PLAIN);
+  await expect(black.getByText("Regent", { exact: true })).toBeVisible();
+});
+
+test("a player cannot move the opponent's pieces or play out of turn", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await black.expectRefused("e7", "e6");
+  await white.expectRefused("e7", "e6");
+  await white.play("e2e4");
+  await white.expectRefused("d2", "d3");
+});
+
+test("reloading keeps your seat and the position", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await white.play("e2e4");
+  await expect(black.headline()).toHaveText("Your turn");
+  await black.page.reload();
+  await expect(black.headline()).toHaveText("Your turn");
+  await black.expectPiece("e4", "wP");
+  await black.play("a7a6");
+  await expect(white.headline()).toHaveText("Your turn");
+});
+
+test("a dropped connection recovers without losing the move", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await black.page.context().setOffline(true);
+  await expect(black.page.getByText("Connection lost")).toBeVisible();
+  await white.play("e2e4");
+  await black.page.context().setOffline(false);
+  await expect(black.headline()).toHaveText("Your turn");
+  await expect(black.page.getByText("Connection lost")).toHaveCount(0);
+
+  // A move made while offline is taken back, not half played.
+  await black.page.context().setOffline(true);
+  await black.tap("a7");
+  await black.tap("a6");
+  await black.expectPiece("a7", "bP");
+  await black.page.context().setOffline(false);
+  await expect(black.page.getByText("Connection lost")).toHaveCount(0, { timeout: 10_000 });
+  await black.play("a7a6");
+  await expect(white.headline()).toHaveText("Your turn");
+});
+
+test("a third visitor can only watch", async ({ browser }) => {
+  const { white, link } = await startOnline(browser);
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(link);
+  await expect(page.getByText("You’re watching this game.")).toBeVisible();
+  const watcher = new Board(page);
+  await watcher.expectRefused("e2", "e4");
+  await expect(page.getByRole("button", { name: "Resign" })).toHaveCount(0);
+  await white.play("e2e4");
+  await watcher.expectPiece("e4", "wP");
+});
+
+test("the opponent picks the tile for a revived queen", async ({ browser }) => {
+  const { white, black } = await startOnline(browser, army({ b: "Saint" }));
+  const turns: [Board, string][] = [
+    [white, "e2e4"], [black, "a7a6"], [white, "d1h5"], [black, "a6a5"], [white, "h5h7"], [black, "h8h7"],
+  ];
+  for (const [player, move] of turns) {
+    await expect(player.headline()).toHaveText("Your turn");
+    await player.play(move);
+  }
+  await expect(white.headline()).toHaveText("Your turn");
+  await white.tap("c1");
+  await white.press(/Revive queen/);
+  await white.press(/Revive queen/);
+  await expect(white.headline()).toHaveText("Black is choosing where the queen returns");
+  await expect(black.headline()).toHaveText("Choose where your opponent’s queen returns");
+  await black.tap("f1");
+  await white.expectPiece("f1", "wQ");
+  await expect(black.headline()).toHaveText("Your turn");
+});
+
+test("resigning ends the game for both @phone", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await resign(black.page);
+  await expect(white.headline()).toHaveText("Black resigned. White wins");
+  await expect(black.headline()).toHaveText("Black resigned. White wins");
+});
+
+test("an unknown link explains itself", async ({ page }) => {
+  await page.goto("/play/nope");
+  await expect(page.getByText("This game does not exist or has expired")).toBeVisible();
+});
