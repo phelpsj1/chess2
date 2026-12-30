@@ -153,7 +153,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
 
   const position: PositionDataType = {};
   state.board.forEach((piece, square) => {
-    if (piece) position[toName(square)] = { pieceType: boardCode(piece) };
+    if (piece) position[toName(square)] = { pieceType: boardCode(state, piece) };
   });
 
   const blastCheck = checking.some((from) => {
@@ -343,7 +343,11 @@ function ActionPanel(props: {
   return (
     <div>
       <div className="flex gap-3">
-        <PieceIcon color={piece.color} type={piece.type} />
+        <PieceIcon
+          color={piece.color}
+          type={piece.type}
+          power={piece.type === "k" ? undefined : state.drafts[piece.color][piece.type]}
+        />
         <div>
           <div className="font-semibold">{name}</div>
           <p className="text-sm text-muted">{text}</p>
@@ -374,7 +378,13 @@ function DeadPieces({ state, color }: { state: GameState; color: Color }) {
       <span className="mr-2">{COLOR_NAME[color]}&rsquo;s dead:</span>
       {dead.length === 0 && "none"}
       {dead.map((type, index) => (
-        <PieceIcon key={index} color={color} type={type} className="-mr-1.5 size-6" />
+        <PieceIcon
+          key={index}
+          color={color}
+          type={type}
+          power={type === "k" ? undefined : state.drafts[color][type]}
+          className="-mr-1.5 size-6"
+        />
       ))}
     </div>
   );

@@ -9,6 +9,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 - `src/game/` is a pure TypeScript rules engine. No React, network, randomness or clock access.
 - `src/game/variants/` has one file per piece type. Changing a power should only touch that file, its test and `docs/rules.md`.
 - `src/components/` is the UI, using react-chessboard. It never decides legality. It only shows what the engine returns.
+- `src/components/skins.ts` draws each power's look, in white and black. A new or renamed power needs one there, and a test checks that none is missing.
 - `src/server/` handles rooms and Redis (multiplayer phase only).
 
 ## Engine contract

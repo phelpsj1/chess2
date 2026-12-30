@@ -125,7 +125,7 @@ test.describe("rook powers", () => {
     await board.tap("h1");
     await board.press("Flip rook");
     await board.press("Flip rook");
-    await board.expectPiece("h1", "wR-flipped");
+    await board.expectPiece("h1", "wR-stonewall-flipped");
     await board.play("b6b5");
     await board.expectRefused("e1", "g1");
     await board.tap("h1");
