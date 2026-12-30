@@ -81,8 +81,13 @@ function PowerGroup({ color, type, picked, onPick }: {
                 checked={picked === id}
                 onChange={() => onPick(id)}
               />
-              <span className="font-semibold">{name}</span>
-              <span className="mt-1 text-sm text-muted">{text}</span>
+              <span className="flex gap-3">
+                <PieceIcon color={color} type={type} power={id} className="size-12" />
+                <span>
+                  <span className="block font-semibold">{name}</span>
+                  <span className="mt-1 block text-sm text-muted">{text}</span>
+                </span>
+              </span>
             </label>
           );
         })}
@@ -130,7 +135,7 @@ export function ArmyList({ color, draft }: { color: Color; draft: Draft }) {
         const { name, text } = draftedVariant(draft, type);
         return (
           <li key={type} className="flex gap-3">
-            <PieceIcon color={color} type={type} />
+            <PieceIcon color={color} type={type} power={draft[type]} className="size-10" />
             <div>
               <div className="font-semibold">{name}</div>
               <div className="text-sm text-muted">{text}</div>

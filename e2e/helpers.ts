@@ -33,8 +33,10 @@ export class Board {
     }
   }
 
+  /** `piece` is a color and type like "wN", or a full name like "wR-stonewall-flipped". */
   async expectPiece(tile: string, piece: string) {
-    await expect(this.tile(tile).locator("[data-piece]")).toHaveAttribute("data-piece", piece);
+    const name = piece.includes("-") ? piece : new RegExp(`^${piece}(-[a-z]+)?$`);
+    await expect(this.tile(tile).locator("[data-piece]")).toHaveAttribute("data-piece", name);
   }
   async expectEmpty(...tiles: string[]) {
     for (const tile of tiles) await expect(this.tile(tile).locator("[data-piece]")).toHaveCount(0);

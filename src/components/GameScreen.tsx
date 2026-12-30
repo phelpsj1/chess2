@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
-  type Action, blastArea, blastGivesCheck, checkers, type Color, fromName,
+  type Action, blastArea, type Color, fromName,
   type GameState, getResult, legalActions, type Result, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
@@ -57,10 +57,6 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
     result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
-  const checking = useMemo(
-    () => (state.pending ? [] : checkers(state, state.turn)),
-    [state],
-  );
 
   function select(square: Square | null) {
     setSelected(square);
@@ -137,17 +133,6 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   if (unconfirmed?.type === "blast") {
     paint(blastArea(unconfirmed.from, radiusOf(state, unconfirmed.from)!), DANGER);
   }
-  const danger = new Set(checking);
-  for (const from of checking) {
-    const radius = radiusOf(state, from);
-    if (radius && blastGivesCheck(state, from, radius)) {
-      blastArea(from, radius).forEach((square) => danger.add(square));
-    }
-  }
-  paint(danger, DANGER);
-  if (checking.length) {
-    paint([state.board.findIndex((p) => p?.type === "k" && p.color === state.turn)], DANGER);
-  }
   paint(touched(state.lastMove), LAST);
   const squareStyles: Record<string, CSSProperties> = Object.fromEntries(
     Object.entries(layers).map(([name, images]) => [name, { backgroundImage: images.join(", ") }]),
@@ -155,12 +140,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
 
   const position: PositionDataType = {};
   state.board.forEach((piece, square) => {
-    if (piece) position[toName(square)] = { pieceType: boardCode(piece) };
-  });
-
-  const blastCheck = checking.some((from) => {
-    const radius = radiusOf(state, from);
-    return radius && blastGivesCheck(state, from, radius);
+    if (piece) position[toName(square)] = { pieceType: boardCode(state, piece) };
   });
 
   return (
@@ -198,12 +178,6 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
           <h1 data-testid="headline" className="text-xl lg:text-2xl font-semibold tracking-tight">
             {outcome ?? headline(state, result, viewer)}
           </h1>
-          <p className="mt-1 min-h-6 text-muted">
-            {result.status === "playing" && !outcome && checking.length > 0 &&
-              (blastCheck
-                ? "Check. The king is inside the marked blast radius."
-                : "Check.")}
-          </p>
         </div>
 
         <div className="space-y-5 wide:col-start-2">
@@ -348,7 +322,11 @@ function ActionPanel(props: {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-3">
-        <PieceIcon color={piece.color} type={piece.type} />
+        <PieceIcon
+          color={piece.color}
+          type={piece.type}
+          power={piece.type === "k" ? undefined : state.drafts[piece.color][piece.type]}
+        />
         <div>
           <div className="font-semibold">{name}</div>
           <p className="text-sm text-muted">{text}</p>
@@ -399,7 +377,13 @@ function DeadPieces({ state, color }: { state: GameState; color: Color }) {
       <span className="mr-2">{COLOR_NAME[color]}&rsquo;s dead:</span>
       {dead.length === 0 && "none"}
       {dead.map((type, index) => (
-        <PieceIcon key={index} color={color} type={type} className="-mr-1.5 size-6" />
+        <PieceIcon
+          key={index}
+          color={color}
+          type={type}
+          power={type === "k" ? undefined : state.drafts[color][type]}
+          className="-mr-1.5 size-6"
+        />
       ))}
     </div>
   );
