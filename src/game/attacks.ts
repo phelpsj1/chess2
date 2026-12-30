@@ -1,3 +1,4 @@
+import { blastGivesCheck } from "./blast";
 import { findKing } from "./board";
 import { other } from "./geometry";
 import type { Color, GameState, Square } from "./types";
@@ -10,7 +11,9 @@ export function checkers(state: GameState, color: Color): Square[] {
   const found: Square[] = [];
   state.board.forEach((piece, from) => {
     if (piece?.color !== other(color)) return;
-    if (variantOf(state, piece).attacks(state, from).includes(king)) found.push(from);
+    const { attacks, blastRadius } = variantOf(state, piece);
+    const byBlast = !!blastRadius && blastGivesCheck(state, from, blastRadius);
+    if (byBlast || attacks(state, from).includes(king)) found.push(from);
   });
   return found;
 }
