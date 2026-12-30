@@ -1,4 +1,4 @@
-import { canCapture, capture, relocate, steps } from "../board";
+import { canCapture, capture, movesTo, quietMovesTo, relocate, setSquare, steps } from "../board";
 import { fileOf, forward, promotionRank, rankOf, squareAt, step } from "../geometry";
 import type { Action, GameState, PromotionType, Square, Variant } from "../types";
 
@@ -62,4 +62,47 @@ const basic: Variant = {
   },
 };
 
-export const pawnVariants = { basic };
+const scion: Variant = {
+  ...basic,
+  name: "Scion",
+  text: "When it captures a non-pawn piece, it leaves a new pawn on the tile it came from.",
+  resolve(draft, action) {
+    const color = draft.turn;
+    const captured = resolvePawn(draft, action);
+    allowEnPassant(draft, action);
+    if (action.type === "move" && captured && captured.type !== "p") {
+      setSquare(draft, action.from, { type: "p", color });
+    }
+  },
+};
+
+const lancer: Variant = {
+  ...basic,
+  name: "Lancer",
+  text: "May move up to 3 tiles on its first step. Cannot be captured en passant.",
+  actions: (state, from) => pawnActions(state, from, 3),
+  resolve: (draft, action) => void resolvePawn(draft, action),
+};
+
+function backwardDiagonals(state: GameState, from: Square): Square[] {
+  const down = -forward(state.board[from]!.color);
+  return steps(from, [[-1, down], [1, down]]);
+}
+
+const rogue: Variant = {
+  ...basic,
+  name: "Rogue",
+  text: "May also move one tile straight back, or capture one tile diagonally back.",
+  actions(state, from) {
+    const { color } = state.board[from]!;
+    const captures = backwardDiagonals(state, from).filter((to) => canCapture(state, to, color));
+    return [
+      ...pawnActions(state, from, 2),
+      ...quietMovesTo(state, from, steps(from, [[0, -forward(color)]])),
+      ...movesTo(state, from, captures),
+    ];
+  },
+  attacks: (state, from) => [...forwardDiagonals(state, from), ...backwardDiagonals(state, from)],
+};
+
+export const pawnVariants = { basic, scion, lancer, rogue };
