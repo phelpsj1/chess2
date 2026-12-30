@@ -6,6 +6,7 @@ import {
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
 import { COLOR_NAME, PIECE_NAME } from "./labels";
+import { useStartAtTop } from "./useStartAtTop";
 import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
 
 /** Where a piece is dropped to play a move. For an Outrider's double jump, the second tile. */
@@ -42,6 +43,7 @@ interface Props {
 }
 
 export function GameScreen({ state, viewer, onAction, outcome, children }: Props) {
+  useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
   /** Moves that share a landing tile, waiting for the player to pick one. */
@@ -162,10 +164,11 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   });
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:py-8">
-      <div className="mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0">
+    <main className="mx-auto grid max-w-6xl gap-x-6 gap-y-2 px-4 py-2 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] wide:grid-rows-[auto_1fr] lg:gap-y-5 lg:py-8 short:grid-cols-[auto_minmax(0,1fr)] short:py-1">
+      <div className="row-start-2 mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0 wide:row-span-2 wide:row-start-1 short:w-[calc(100dvh-5rem)] short:max-w-[60vw]">
         <DeadPieces state={state} color={far} />
-        <div data-testid="board" className="my-2">
+        <div data-testid="board" className="relative mb-4 select-none">
+          <Coordinates near={near} />
           <Chessboard
             options={{
               id: "game",
@@ -175,8 +178,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
               squareStyles,
               lightSquareStyle: { backgroundColor: "#e6ebe4" },
               darkSquareStyle: { backgroundColor: "#7f9c8f" },
-              darkSquareNotationStyle: { color: "#e6ebe4" },
-              lightSquareNotationStyle: { color: "#5b786b" },
+              showNotation: false,
               allowDrawingArrows: false,
               canDragPiece: ({ square }) =>
                 square !== null && canAct && !state.pending &&
@@ -191,9 +193,9 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
         <DeadPieces state={state} color={near} />
       </div>
 
-      <aside className="space-y-5">
-        <div aria-live="polite">
-          <h1 data-testid="headline" className="text-2xl font-semibold tracking-tight">
+      <aside className="contents">
+        <div aria-live="polite" className="wide:col-start-2">
+          <h1 data-testid="headline" className="text-xl lg:text-2xl font-semibold tracking-tight">
             {outcome ?? headline(state, result, viewer)}
           </h1>
           <p className="mt-1 min-h-6 text-muted">
@@ -204,6 +206,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
           </p>
         </div>
 
+        <div className="space-y-5 wide:col-start-2">
         {canAct && <ActionPanel
           state={state}
           selected={selected}
@@ -226,6 +229,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
         ))}
 
         {children}
+        </div>
       </aside>
     </main>
   );
@@ -301,7 +305,7 @@ function ActionPanel(props: {
   onCancel: () => void;
 }) {
   const { state, selected, choices, unconfirmed, specials, onPlay, onCancel } = props;
-  if (state.pending) return <p>Click one of the two marked tiles. Then take your turn.</p>;
+  if (state.pending) return <p>Choose one of the two marked tiles. Then take your turn.</p>;
 
   const cancel = <button className="btn" onClick={onCancel}>Cancel</button>;
   if (choices.length > 0) {
@@ -331,7 +335,7 @@ function ActionPanel(props: {
   if (props.swapping) {
     return (
       <div>
-        <p>Click one of your marked pieces to sacrifice it and move the queen there.</p>
+        <p>Choose one of your marked pieces to sacrifice it and move the queen there.</p>
         <div className="mt-3">{cancel}</div>
       </div>
     );
@@ -340,8 +344,9 @@ function ActionPanel(props: {
   const piece = selected === null ? null : state.board[selected];
   if (!piece) return null;
   const { name, text } = variantOf(state, piece);
+  // On phones the buttons come first, so they stay on screen under the board.
   return (
-    <div>
+    <div className="flex flex-col gap-3">
       <div className="flex gap-3">
         <PieceIcon color={piece.color} type={piece.type} />
         <div>
@@ -350,7 +355,7 @@ function ActionPanel(props: {
         </div>
       </div>
       {(specials.length > 0 || props.canSwap) && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="order-first flex flex-wrap gap-2 lg:order-none">
           {specials.map((action) => {
             const { label } = describe(state, action);
             return (
@@ -366,11 +371,31 @@ function ActionPanel(props: {
   );
 }
 
+/** Tile names around the board, where no piece can cover them. */
+function Coordinates({ near }: { near: Color }) {
+  const files = [..."abcdefgh"];
+  const ranks = [..."87654321"];
+  if (near === "b") {
+    files.reverse();
+    ranks.reverse();
+  }
+  return (
+    <div aria-hidden className="text-[0.625rem] leading-none text-muted">
+      <div className="absolute inset-y-0 right-full mr-1 flex flex-col">
+        {ranks.map((rank) => <span key={rank} className="flex flex-1 items-center">{rank}</span>)}
+      </div>
+      <div className="absolute inset-x-0 top-full mt-1 flex">
+        {files.map((file) => <span key={file} className="flex-1 text-center">{file}</span>)}
+      </div>
+    </div>
+  );
+}
+
 function DeadPieces({ state, color }: { state: GameState; color: Color }) {
   const order = "qrbnp";
   const dead = [...state.dead[color]].sort((a, b) => order.indexOf(a) - order.indexOf(b));
   return (
-    <div className="flex h-7 items-center text-sm text-muted">
+    <div className="flex h-6 items-center text-sm lg:h-8 text-muted">
       <span className="mr-2">{COLOR_NAME[color]}&rsquo;s dead:</span>
       {dead.length === 0 && "none"}
       {dead.map((type, index) => (

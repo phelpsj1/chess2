@@ -9,7 +9,24 @@
   --color-danger: #a82a2a;
 }
 
+/* Board beside the controls: big screens, and phones held sideways. */
+@custom-variant wide {
+  @media (width >= 64rem), (orientation: landscape) and (height < 32rem) and (width >= 30rem) {
+    @slot;
+  }
+}
+/* A phone held sideways, where height is scarce. */
+@custom-variant short {
+  @media (orientation: landscape) and (height < 32rem) {
+    @slot;
+  }
+}
+
 @layer base {
+  html {
+    /* Quick taps on the board must not zoom the page. Pinching still works. */
+    touch-action: manipulation;
+  }
   body {
     @apply bg-page text-ink antialiased;
   }
@@ -23,7 +40,7 @@
 @layer components {
   .btn,
   .btn-primary {
-    @apply cursor-pointer rounded-md border px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+    @apply min-h-11 cursor-pointer rounded-md border px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
   }
   .btn {
     @apply border-line bg-white hover:border-accent disabled:opacity-40;
@@ -32,6 +49,6 @@
     @apply border-accent bg-accent text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;
   }
   .power-card {
-    @apply relative flex cursor-pointer flex-col rounded-md border border-line bg-white p-4 hover:border-accent has-checked:border-accent has-checked:bg-accent/10 has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent;
+    @apply relative flex cursor-pointer flex-col rounded-md border border-line bg-white p-3 sm:p-4 hover:border-accent has-checked:border-accent has-checked:bg-accent/10 has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent;
   }
 }
