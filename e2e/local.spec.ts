@@ -3,7 +3,7 @@ import { army, draft, PLAIN, startLocal } from "./helpers";
 
 test.describe("draft", () => {
   test("hides White's picks from Black, then reveals both @phone", async ({ page }) => {
-    await page.goto("/local");
+    await page.goto("./local");
     await expect(page.getByRole("button", { name: "Lock in picks" })).toBeDisabled();
     await draft(page, ["Scion", "Garrison", "Outrider", "Zealot", "Regent"]);
     await expect(page.getByText("Pass the device to Black")).toBeVisible();
@@ -244,7 +244,7 @@ test.describe("queen powers", () => {
 test("nothing scrolls sideways on a phone @phone", async ({ page }) => {
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  await page.goto("/");
+  await page.goto("./");
   expect(await overflow()).toBeLessThanOrEqual(0);
   await startLocal(page);
   expect(await overflow()).toBeLessThanOrEqual(0);

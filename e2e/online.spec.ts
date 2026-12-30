@@ -4,7 +4,7 @@ import { army, Board, draft, PLAIN } from "./helpers";
 /** Two people in separate browsers. White creates the link and Black joins. */
 async function twoPlayers(browser: Browser) {
   const [white, black] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
-  await white.goto("/");
+  await white.goto("./");
   await white.getByText("White", { exact: true }).click();
   await white.getByRole("button", { name: "Create a share link" }).click();
   const link = await white.getByLabel("Send this link to your opponent").inputValue();
@@ -147,6 +147,6 @@ test("resigning ends the game for both @phone", async ({ browser }) => {
 });
 
 test("an unknown link explains itself", async ({ page }) => {
-  await page.goto("/play/nope");
+  await page.goto("./play/nope");
   await expect(page.getByText("This game does not exist or has expired")).toBeVisible();
 });
