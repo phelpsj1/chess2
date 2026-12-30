@@ -57,6 +57,16 @@ describe("Saint", () => {
     expect(at(next, "c1")?.type).toBe("b");
   });
 
+  it("can use up a turn by reviving the other bishop, even when nothing else is legal", () => {
+    // The bishop on g1 is pinned and the king has no safe tile.
+    const state = after("8/8/8/8/8/5kB1/8/r5BK b - - 0 1", "f3g3");
+    expect(legalActions(state)).toEqual([revive("g1")]);
+    const next = act(state, revive("g1"));
+    expect(next.board).toEqual(state.board);
+    expect(next.dead).toEqual(state.dead);
+    expect(next.turn).toBe("b");
+  });
+
   it("revives a pawn without its long step, and never on the promotion rank", () => {
     const start = "3r3k/8/8/8/3P4/8/4B3/K7 b - - 0 1";
     const next = act(after(start, "d8d4"), revive("e2"));
