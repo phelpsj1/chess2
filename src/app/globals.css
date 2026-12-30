@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #f7f9f6;
+  --color-ink: #17211d;
+  --color-muted: #52625a;
+  --color-line: #cdd7d0;
+  --color-accent: #146a59;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink antialiased;
+  }
+  button,
+  summary,
+  label {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  .btn,
+  .btn-primary {
+    @apply cursor-pointer rounded-md border px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+  .btn {
+    @apply border-line bg-white hover:border-accent;
+  }
+  .btn-primary {
+    @apply border-accent bg-accent text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .power-card {
+    @apply relative flex cursor-pointer flex-col rounded-md border border-line bg-white p-4 hover:border-accent has-checked:border-accent has-checked:bg-accent/10 has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent;
+  }
+}

@@ -18,7 +18,7 @@ How to read this file:
 
 ### Rogue
 - Rule: Can move and take backwards.
-- Ruling: One tile straight back without capturing, or one tile diagonally back to capture. No long step backwards.
+- Ruling: One tile straight back without capturing, or one tile diagonally back to capture. No long step backwards. En passant is forwards only.
 
 ## Rook
 
@@ -54,7 +54,7 @@ How to read this file:
 
 ### Saint
 - Rule: When another non-king piece is captured, may use the next move to sacrifice this and revive the piece on the bishop's tile. For a queen, both bishops must be sacrificed and the opponent chooses which bishop's tile it is revived on.
-- Ruling: Only for your own piece, and only on the turn right after the capture. Pieces lost to blasts or sacrifices do not count. A pawn cannot be revived on its promotion rank.
+- Ruling: Only for your own piece, and only on the turn right after the capture. Pieces lost to blasts or sacrifices do not count. A pawn cannot be revived on its promotion rank. A captured promoted piece is revived as the promoted piece, so a promoted queen costs two bishops.
 - Ruling: Reviving a queen needs two bishops on the board. If you have more than two, you choose which two to sacrifice. The revive is legal only if your king would be safe with either tile, so the opponent's choice can never leave you in check.
 
 ### Zealot
@@ -86,7 +86,8 @@ How to read this file:
 - **Castling:** Allowed with any rook variant under normal rules, unless the rook is flipped or was revived.
 - **Promotion:** To your drafted variant of queen, rook, bishop or knight.
 - **Draft:** Both players pick in secret, then picks are revealed together. Both may pick the same variants.
-- **Draws:** Threefold repetition and the 50-move rule apply. Any flip, sacrifice or revive resets the 50-move count.
+- **Draws:** Threefold repetition and the 50-move rule apply. Any flip, sacrifice or revive resets the 50-move count. Both draws are automatic. There is no automatic draw for having too few pieces to mate.
+- **Repetition:** Positions match only if the board, turn, castling rights, en passant, flipped rooks, unmoved pawns, dead pieces and any available revive all match.
 
 ## Watch in playtesting
 
