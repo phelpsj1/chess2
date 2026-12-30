@@ -78,6 +78,9 @@ export function PowerDiagram({ color, type, power }: { color: Color; type: Draft
   );
 }
 
+/** Time to move the mouse from the button to the diagram, across the card. */
+const LEAVE_MS = 350;
+
 /**
  * A button in the corner of a power's card that shows its diagram. Hovering shows it with a mouse, and
  * pressing keeps it open, which is how it works by touch and keyboard.
@@ -97,6 +100,8 @@ export function ExampleButton({ color, type, power, name }: {
     setAbove(top > innerHeight - bottom);
     setOpen(how);
   };
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(leaving.current), []);
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -114,10 +119,16 @@ export function ExampleButton({ color, type, power, name }: {
   return (
     <div
       ref={box}
-      onPointerEnter={(event) => event.pointerType === "mouse" && !open && show("hover")}
-      onPointerLeave={() => setOpen((now) => (now === "hover" ? null : now))}
+      onPointerEnter={(event) => {
+        clearTimeout(leaving.current);
+        if (event.pointerType === "mouse" && !open) show("hover");
+      }}
+      onPointerLeave={() => {
+        leaving.current = setTimeout(() => setOpen((now) => (now === "hover" ? null : now)), LEAVE_MS);
+      }}
       onKeyDown={(event) => event.key === "Escape" && setOpen(null)}
-      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(null)}
+      // Pressing the diagram's own text moves the focus to nothing, which must not close it
+      onBlur={(event) => event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && setOpen(null)}
     >
       <button
         type="button"

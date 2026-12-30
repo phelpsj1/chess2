@@ -26,6 +26,16 @@ It also prints how each power scored. That is the computer playing itself, not p
 | Try quiet moves first that worked elsewhere in the search | the row above | 52, 11, 57 | No |
 | Stop looking for checks at the first one, and faster rays | the first row | 71, 10, 39 | Yes |
 
+## How the powers scored
+
+480 games of the computer against itself at 30 ms a turn, counting games where the opponent had picked another power for that piece. 50% is even, and each number is good to about 7 points either way.
+
+| Clearly strong | Near even | Clearly weak |
+| --- | --- | --- |
+| Valkyrie 65, Bastion 59, Scion 58 | Saint 53, Ambusher 52, Garrison 52, Regent 52, Rogue 51, Outrider 50, Pastor 49, Zealot 48, Reaper 48 | Lancer 42, Stonewall 39, Trickster 32 |
+
+Some of this is how the computer plays: it does not plan around walls or sacrifices the way a person might.
+
 ## Next
 
 - Give the computer difficulty levels. It is now much stronger than when it was added.

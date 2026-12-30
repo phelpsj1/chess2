@@ -57,10 +57,10 @@ export function MoveAnimation({ shown, near, dropped, live, playedAgo, onScene }
       const [path, ...others] = motion.slides;
       motion.slides = path && path[0] === path.at(-1) ? [path.slice(1), ...others] : others;
     }
-    const next = live && wasLive && playedAgo < IMPACT_MS ? sceneBetween(old, shown, motion, near, playedAgo) : null;
+    const next = live && wasLive ? sceneBetween(old, shown, motion, near, playedAgo) : null;
     if (next) showScene(next);
     // The blast on the board waits under the cut scene until it lifts
-    playing.current = play(layer.current!, motion, old, shown, near, next ? IMPACT_MS - playedAgo : 0);
+    playing.current = play(layer.current!, motion, old, shown, near, next ? IMPACT_MS - next.late : 0);
     // Only a new position on the board starts anything
   }, [shown, near]);
 

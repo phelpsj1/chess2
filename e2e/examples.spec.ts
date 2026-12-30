@@ -21,7 +21,13 @@ test("the ? button shows a power at work without picking it @phone", async ({ pa
 test("hovering is enough with a mouse", async ({ page }) => {
   await page.goto("./local");
   await page.getByRole("button", { name: "See how Zealot works" }).hover();
-  await expect(page.getByTestId("diagram-zealot")).toBeVisible();
+  const diagram = page.getByTestId("diagram-zealot");
+  await expect(diagram).toBeVisible();
+  // It stays while the mouse moves to it, and while it is there
+  const { x, y, width, height } = (await diagram.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 8 });
+  await page.waitForTimeout(500);
+  await expect(diagram).toBeVisible();
   await page.getByRole("heading", { name: "White, draft your army" }).hover();
   await expect(page.getByTestId("diagram-zealot")).toHaveCount(0);
 });

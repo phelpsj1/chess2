@@ -64,6 +64,16 @@ for (const [how, skip] of [
   });
 }
 
+test("the cut scene keeps the keyboard, then gives it back", async ({ page }) => {
+  const board = await startLocal(page, REAPERS);
+  await board.play(...TO_B6);
+  await blast(board);
+  const skip = page.getByRole("button", { name: "Skip" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+});
+
 test("there is no cut scene when the device asks for reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const board = await startLocal(page, REAPERS);
@@ -148,4 +158,28 @@ test("a newer move ends the cut scene, so it never holds up the game", async ({ 
   await black.play("h7h6");
   await white.expectPiece("h6", "bP");
   await expect(scene(white.page)).toHaveCount(0, { timeout: 300 });
+});
+
+test("a screen that hears of the blast too late to join plays all of it", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await recordScenes(black.page);
+  await black.page.context().setOffline(true);
+  await blast(white);
+  await black.page.waitForTimeout(3_000);
+  await black.page.context().setOffline(false);
+  await expect.poll(async () => (await scenes(black.page)).ended.length, { timeout: 10_000 }).toBe(1);
+  const { started, ended } = await scenes(black.page);
+  expect(ended[0] - started[0]).toBeGreaterThan(2_300);
+});
+
+test("a press skips the cut scene while drawing, and draws nothing", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await black.press("Mark the board");
+  await blast(white);
+  await expect(scene(black.page)).toBeVisible();
+  const box = (await black.tile("d5").boundingBox())!;
+  await black.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(scene(black.page)).toHaveCount(0, { timeout: 700 });
+  const marked = await black.tile("d5").evaluate((el) => /0\.8\)/.test(el.outerHTML));
+  expect(marked).toBe(false);
 });

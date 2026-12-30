@@ -47,7 +47,7 @@ The move list and arrows replay `log` in the browser (`src/components/moveRecord
 
 The board always shows the new position at once. `src/components/MoveAnimation.tsx` then plays the change on top, from the plan made by `src/components/motion.ts`, so an animation never delays a turn. It is skipped when the device asks for reduced motion.
 
-A Reaper's blast also plays a cut scene over the whole screen (`src/components/CutScene.tsx`, timed in `cutScene.css`), in every game mode, while the board's own blast waits under it. Nothing about it is stored or sent: each screen starts it from the blast itself. To keep screens in step, the server sends how long ago the last action was played (`playedAgo` in `RoomView`), and a late screen joins partway or skips it. A newer action ends it at once, so it never holds up the game, and the computer waits for it. Add the next cut scene in `sceneBetween`.
+A Reaper's blast also plays a cut scene over the whole screen (`src/components/CutScene.tsx`, timed in `cutScene.css`), in every game mode, while the board's own blast waits under it. Nothing about it is stored or sent: each screen starts it from the blast itself. To keep screens in step, the server sends how long ago the last action was played (`playedAgo` in `RoomView`), and a late screen joins partway. One that hears of it after the scene is over, as in a quiet game, plays all of it. A newer action ends it at once, so it never holds up the game, and the computer waits for it. Add the next cut scene in `sceneBetween`.
 
 The example diagrams on the draft screen and the page of all powers come from `src/components/examples.ts`. The engine works out what each one shows. A new power needs an example there, and a test checks that none is missing.
 

@@ -1,5 +1,5 @@
 import "./cutScene.css";
-import { type CSSProperties, useEffect } from "react";
+import { type CSSProperties, type SyntheticEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { type Color, type GameState, type Piece } from "@/game";
 import { COLOR_NAME } from "./labels";
@@ -10,6 +10,11 @@ import { PieceIcon } from "./PieceIcon";
 export const IMPACT_MS = 2_200;
 /** The whole scene. The times inside it are in cutScene.css. */
 export const SCENE_MS = 2_600;
+/**
+ * A screen that hears of the blast after the impact shows the whole scene by itself, unless it is this
+ * old. Quiet games only ask for news once a minute.
+ */
+const TOO_OLD_MS = 65_000;
 
 interface Shown {
   color: Color;
@@ -28,9 +33,9 @@ export interface Scene {
 
 /** The cut scene for the action between two positions, or null if it has none. */
 export function sceneBetween(
-  old: GameState, now: GameState, motion: Motion, near: Color, late: number,
+  old: GameState, now: GameState, motion: Motion, near: Color, playedAgo: number,
 ): Scene | null {
-  if (!motion.blast || actionCount(now) - actionCount(old) !== 1) return null;
+  if (!motion.blast || playedAgo > TOO_OLD_MS || actionCount(now) - actionCount(old) !== 1) return null;
   const { center } = motion.blast;
   const look = ({ color, type }: Piece): Shown => ({
     color, type, power: type === "k" ? undefined : old.drafts[color][type],
@@ -44,13 +49,25 @@ export function sceneBetween(
     x: ((square % 8) - (center % 8)) * side,
     y: (Math.floor(center / 8) - Math.floor(square / 8)) * side,
   }));
-  return { reaper: look(reaper), victims, late };
+  return { reaper: look(reaper), victims, late: playedAgo < IMPACT_MS ? playedAgo : 0 };
 }
+
+/** The board above this in React must not take presses here as drawing on it. */
+const keep = (event: SyntheticEvent) => event.stopPropagation();
 
 /** Covers the screen while the Reaper swings its scythe. A press or any of the usual keys skips it. */
 export function CutScene({ scene, onSkip }: { scene: Scene; onSkip: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const before = document.activeElement;
+    button.current!.focus();
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
   useEffect(() => {
     const skip = (event: KeyboardEvent) => {
+      if (event.key === "Tab") event.preventDefault(); // everything else is covered
       if (!["Escape", "Enter", " "].includes(event.key)) return;
       event.preventDefault();
       onSkip();
@@ -63,9 +80,16 @@ export function CutScene({ scene, onSkip }: { scene: Scene; onSkip: () => void }
   return createPortal(
     <div
       className="cut-scene"
+      role="dialog"
+      aria-modal
+      aria-label={`${COLOR_NAME[scene.reaper.color]}’s Reaper blasts`}
       data-testid="cut-scene"
       style={{ "--late": `${-late}ms` } as CSSProperties}
       onClick={onSkip}
+      onPointerDown={keep}
+      onPointerMove={keep}
+      onPointerUp={keep}
+      onContextMenu={keep}
     >
       <div className="cut-stage">
         <div className="cut-glow" />
@@ -94,7 +118,7 @@ export function CutScene({ scene, onSkip }: { scene: Scene; onSkip: () => void }
       <div className="cut-bar cut-bar-top" />
       <div className="cut-bar cut-bar-bottom">
         <span className="font-semibold">{COLOR_NAME[reaper.color]}&rsquo;s Reaper</span>
-        <button className="cursor-pointer underline underline-offset-4">Skip</button>
+        <button ref={button} className="cursor-pointer underline underline-offset-4">Skip</button>
       </div>
     </div>,
     document.body,
