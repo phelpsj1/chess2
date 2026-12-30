@@ -61,3 +61,20 @@ export async function startLocal(page: Page, white: Army = PLAIN, black: Army = 
   await expect(page.getByTestId("headline")).toHaveText("White to move");
   return new Board(page);
 }
+
+/** Lists every animation the open page starts from now on. */
+export async function recordMotion(page: Page) {
+  await page.evaluate(() => {
+    const started: string[] = [];
+    Object.assign(window, { started });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      started.push((frames as Keyframe[]).map((frame) => frame.transform ?? "").join(" > "));
+      return animate.call(this, frames, options);
+    };
+  });
+  return {
+    /** What moved since the last call. */
+    take: () => page.evaluate(() => (window as unknown as { started: string[] }).started.splice(0)),
+  };
+}

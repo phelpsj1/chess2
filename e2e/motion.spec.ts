@@ -1,30 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
-import { army, startLocal } from "./helpers";
-
-/** Keeps a list of every animation the page starts. */
-async function recordMotion(page: Page) {
-  await page.addInitScript(() => {
-    const started: string[] = [];
-    Object.assign(window, { started });
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      const steps = (frames as Keyframe[]).map((frame) => frame.transform ?? "").join(" > ");
-      started.push(steps);
-      return animate.call(this, frames, options);
-    };
-  });
-  return {
-    /** What moved since the last call. */
-    take: () =>
-      page.evaluate(() => (window as unknown as { started: string[] }).started.splice(0)),
-  };
-}
+import { army, recordMotion, startLocal } from "./helpers";
 
 const layer = (page: Page) => page.getByTestId("motion").locator("> *");
 
 test("pieces slide when moved, and when stepping through the moves @phone", async ({ page }) => {
-  const motion = await recordMotion(page);
   const board = await startLocal(page);
+  const motion = await recordMotion(page);
   await board.play("e2e4");
   expect(await motion.take()).toContain("translate(0%, 200%) > translate(0%, 0%)");
   await board.press("Back one move");
@@ -53,8 +34,8 @@ test("the next move can be made while the last one is still moving", async ({ pa
 });
 
 test("a dropped piece stays where it was put", async ({ page }) => {
-  const motion = await recordMotion(page);
   const board = await startLocal(page);
+  const motion = await recordMotion(page);
   await board.tile("e2").hover();
   await page.mouse.down();
   await board.tile("e3").hover();
@@ -70,8 +51,8 @@ test("a dropped piece stays where it was put", async ({ page }) => {
 });
 
 test("a blast flashes and clears away", async ({ page }) => {
-  const motion = await recordMotion(page);
   const board = await startLocal(page, army({ n: "Reaper" }));
+  const motion = await recordMotion(page);
   await board.play("b1c3", "a7a6", "c3d5", "a6a5", "d5b6", "a5a4");
   await board.tap("b6");
   await board.press("Blast b6");
@@ -86,8 +67,8 @@ test("a blast flashes and clears away", async ({ page }) => {
 
 test("nothing moves when the device asks for reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const motion = await recordMotion(page);
   const board = await startLocal(page);
+  const motion = await recordMotion(page);
   await board.play("e2e4", "e7e5");
   await board.expectPiece("e5", "bP");
   expect(await motion.take()).toEqual([]);
