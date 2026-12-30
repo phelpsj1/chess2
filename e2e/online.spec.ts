@@ -7,7 +7,7 @@ async function twoPlayers(browser: Browser) {
   const [white, black] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
   await white.goto("./");
   await white.getByText("White", { exact: true }).click();
-  await white.getByRole("button", { name: "Create a share link" }).click();
+  await white.getByRole("button", { name: "Play a friend by link" }).click();
   const link = await white.getByLabel("Send this link to your opponent").inputValue();
   await black.goto(link);
   await black.getByRole("button", { name: "Join game" }).click();
@@ -222,9 +222,9 @@ test("creating too many games explains when to try again", async ({ browser }) =
   }
   const page = await context.newPage();
   await page.goto("./");
-  await page.getByRole("button", { name: "Create a share link" }).click();
+  await page.getByRole("button", { name: "Play a friend by link" }).click();
   await expect(page.getByText(/Too many new games from your network. Try again in \d+ minutes?/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create a share link" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Play a friend by link" })).toBeEnabled();
 });
 
 test("a draw offer can be declined, then accepted", async ({ browser }) => {

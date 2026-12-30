@@ -1,0 +1,75 @@
+"use client";
+
+import { useState } from "react";
+import { chooseDraft } from "@/computer/search";
+import { useComputer } from "@/computer/useComputer";
+import { type Action, applyAction, type Color, type Draft, type GameState, getResult, newGame } from "@/game";
+import { DraftPicker, Reveal } from "./DraftScreen";
+import { GameScreen } from "./GameScreen";
+import { useKeepOverRefresh } from "./hotRefresh";
+import { ConfirmPopup } from "./Popup";
+
+interface Game {
+  /** The player's color. The computer has the other. */
+  you: Color;
+  drafts: Record<Color, Draft> | null;
+  /** Null until the player has seen both armies. */
+  state: GameState | null;
+  resigned: boolean;
+}
+
+const start = (you: Color): Game => ({ you, drafts: null, state: null, resigned: false });
+
+/** A game against the computer, which runs in this browser and never touches the server. */
+export function ComputerGame({ color }: { color: Color }) {
+  const [game, setGame] = useState(() => start(color));
+  useKeepOverRefresh("chess2:computer", game, setGame);
+  const [resigning, setResigning] = useState(false);
+  const { you, drafts, state, resigned } = game;
+  const over = state !== null && (resigned || getResult(state).status !== "playing");
+
+  const play = (action: Action) =>
+    setGame((current) => ({ ...current, state: applyAction(current.state!, action) }));
+  useComputer(state && !over && state.turn !== you ? state : null, play);
+
+  if (!drafts) {
+    return (
+      <DraftPicker
+        key={you}
+        color={you}
+        onDone={(mine) => {
+          const its = chooseDraft(Math.random);
+          setGame({ ...game, drafts: you === "w" ? { w: mine, b: its } : { w: its, b: mine } });
+        }}
+      />
+    );
+  }
+  if (!state) return <Reveal drafts={drafts} onStart={() => setGame({ ...game, state: newGame(drafts) })} />;
+
+  return (
+    <GameScreen
+      state={state}
+      viewer={you}
+      computer
+      ended={resigned ? you : null}
+      onAction={play}
+      next={
+        <button className="btn-primary" onClick={() => setGame(start(you === "w" ? "b" : "w"))}>
+          Play again with colors swapped
+        </button>
+      }
+    >
+      {!over && <button className="btn" onClick={() => setResigning(true)}>Resign</button>}
+      {resigning && !over && (
+        <ConfirmPopup
+          title="Resign this game?"
+          text="The computer wins."
+          action="Yes, resign"
+          danger
+          onConfirm={() => setGame({ ...game, resigned: true })}
+          onClose={() => setResigning(false)}
+        />
+      )}
+    </GameScreen>
+  );
+}

@@ -18,11 +18,13 @@ export function Home() {
   const [error, setError] = useState<string | null>(null);
   useHoldRefresh(busy);
 
+  const pickedColor = () => (color === "random" ? (Math.random() < 0.5 ? "w" : "b") : color);
+
   async function create() {
     setBusy(true);
     setError(null);
     try {
-      const id = await createRoom(color === "random" ? (Math.random() < 0.5 ? "w" : "b") : color);
+      const id = await createRoom(pickedColor());
       router.push(`/play/${id}`);
     } catch (problem) {
       setError(problem instanceof TypeError ? "Could not reach the server" : (problem as Error).message);
@@ -61,9 +63,16 @@ export function Home() {
       </fieldset>
       <div className="mt-4 flex flex-wrap gap-3">
         <button className="btn-primary" disabled={busy} onClick={create}>
-          {busy ? "Creating…" : "Create a share link"}
+          {busy ? "Creating…" : "Play a friend by link"}
         </button>
-        <Link className="btn" href="/local">Play on this device</Link>
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => router.push(`/computer/${pickedColor() === "w" ? "white" : "black"}`)}
+        >
+          Play the computer
+        </button>
+        <Link className="btn" href="/local">Two players, one device</Link>
       </div>
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
       <p className="mt-3 text-sm text-muted">Free, with no sign-up.</p>
@@ -71,8 +80,8 @@ export function Home() {
       <section className="mt-10 border-t border-line pt-6">
         <h2 className="text-xl font-semibold tracking-tight">How it works</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5">
-          <li>Send the link to a friend, or share one device.</li>
-          <li>Each of you secretly picks one of three powers for your pawns, rooks, knights, bishops and queen.</li>
+          <li>Play a friend by link, play the computer, or share one device.</li>
+          <li>Each side secretly picks one of three powers for your pawns, rooks, knights, bishops and queen.</li>
           <li>The picks are revealed, and you play chess with them. Checkmate wins.</li>
         </ol>
         <div className="mt-5 flex flex-wrap items-center gap-3">

@@ -21,7 +21,7 @@ test("newcomers can read every power before playing @phone", async ({ page }) =>
   await page.getByRole("link", { name: "See all 15 powers" }).click();
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(15);
   await page.getByRole("link", { name: "Back to the start" }).click();
-  await expect(page.getByRole("button", { name: "Create a share link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play a friend by link" })).toBeVisible();
 });
 
 test("other sites cannot frame the game", async ({ request }) => {
@@ -34,5 +34,5 @@ test("a wrong address leads back to the game", async ({ page }) => {
   await page.goto("./nothing-here");
   await expect(page.getByRole("heading", { name: "There is no page here" })).toBeVisible();
   await page.getByRole("link", { name: "Go to Chess Two" }).click();
-  await expect(page.getByRole("button", { name: "Create a share link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play a friend by link" })).toBeVisible();
 });
