@@ -79,8 +79,8 @@ export interface Variant {
   attacks(state: GameState, from: Square): Square[];
   /** Set for pieces that can blast. The radius also gives check. */
   blastRadius?: number;
-  /** Carries out an action by changing `draft`, a private copy. Defaults to a plain move. */
-  resolve?(draft: GameState, action: Action): void;
+  /** Carries out an action by changing `draft`, a private copy of `before`. Defaults to a plain move. */
+  resolve?(draft: GameState, action: Action, before: GameState): void;
   /**
    * Boards on which the player's own king must be safe.
    * Replaces the default check of the resulting board.

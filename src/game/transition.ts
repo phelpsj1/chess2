@@ -21,7 +21,7 @@ export function transition(state: GameState, action: Action): GameState {
   if (!actor) throw new Error("No piece there to act");
 
   const { resolve } = variantOf(state, actor);
-  if (resolve) resolve(draft, action);
+  if (resolve) resolve(draft, action, state);
   else if (action.type === "move") resolveMove(draft, action.from, action.to);
 
   const quiet = action.type === "move" && actor.type !== "p" && !draft.lastCapture;
