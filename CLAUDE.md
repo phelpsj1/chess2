@@ -57,7 +57,8 @@ Players can draw arrows and mark tiles (`src/components/useMarks.ts`), by right 
 - Clients send actions. The server checks each one against `legalActions` and saves the new state in Redis.
 - Hidden draft picks must never be sent to the opponent before the reveal.
 - Vercel sockets close at the function time limit and players may be on different instances, so clients must reconnect and reload state from Redis.
-- Clients poll `/api/rooms/[id]` instead of holding a socket. Polling slows down in quiet games and stops in hidden tabs, to stay within free plan limits.
+- Clients ask `/api/rooms/[id]?version=N&wait=1`. The server holds the request for up to 25 seconds and answers the moment a save is published on the room's Redis channel, so moves arrive at once. If nothing is held (Redis cannot subscribe), clients fall back to checking on a timer.
+- To stay within free plan limits, hidden tabs stop asking and games quiet for 30 minutes are checked every 15 seconds instead of held. A held request keeps a Vercel server running, and Hobby includes about 180 hours of that a month, shared by all games.
 - `src/server/room.ts` holds the room rules and is pure. `viewFor` is the only thing sent to clients.
 - A game's code is its id in the link: 6 characters, set in `src/gameCode.ts`. Games made before this have longer ids, which must keep working.
 - Each save checks the version it read, so two requests at once cannot overwrite each other.
