@@ -47,13 +47,19 @@ describe("Outrider", () => {
   const drafts = { w: { n: "outrider" } } as const;
   const twice = (from: string, via: string, to: string) => move(from, via, { then: sq(to) });
 
-  it("may repeat the same jump, and the second may capture", () => {
-    const state = fromFen("7k/8/8/3p4/8/8/8/KN6 w - - 0 1", drafts);
+  it("may repeat the same jump onto an empty tile", () => {
+    const state = fromFen("7k/8/8/8/8/8/8/KN6 w - - 0 1", drafts);
     const next = act(state, twice("b1", "c3", "d5"));
     expect(at(next, "d5")?.type).toBe("n");
     expect(at(next, "c3")).toBeNull();
-    expect(next.dead.b).toEqual(["p"]);
     expect(isLegal(state, twice("b1", "c3", "e4"))).toBe(false);
+  });
+
+  it("captures with its first jump but not its second", () => {
+    const second = fromFen("7k/8/8/3p4/8/8/8/KN6 w - - 0 1", drafts);
+    expect(isLegal(second, twice("b1", "c3", "d5"))).toBe(false);
+    const first = fromFen("7k/8/8/8/8/2p5/8/KN6 w - - 0 1", drafts);
+    expect(act(first, move("b1", "c3")).dead.b).toEqual(["p"]);
   });
 
   it("cannot jump again from an occupied tile, even by capturing there", () => {
@@ -69,13 +75,15 @@ describe("Outrider", () => {
     expect(isLegal(state, twice("b1", "c3", "d5"))).toBe(false);
   });
 
-  it("may answer a check with its second jump, though the first leaves the king in check", () => {
-    const capture = fromFen("4r2k/8/N7/8/8/8/8/4K3 w - - 0 1", drafts);
-    expect(isLegal(capture, move("a6", "c7"))).toBe(false);
-    expect(isLegal(capture, twice("a6", "c7", "e8"))).toBe(true);
+  it("may block a check with its second jump, though the first leaves the king in check", () => {
     const block = fromFen("4r2k/8/8/8/8/8/8/2N1K3 w - - 0 1", drafts);
     expect(isLegal(block, move("c1", "d3"))).toBe(false);
     expect(isLegal(block, twice("c1", "d3", "e5"))).toBe(true);
+  });
+
+  it("cannot capture a checking piece with its second jump", () => {
+    const state = fromFen("4r2k/8/N7/8/8/8/8/4K3 w - - 0 1", drafts);
+    expect(isLegal(state, twice("a6", "c7", "e8"))).toBe(false);
   });
 
   it("cannot leave its king in check where it finally lands", () => {
@@ -83,12 +91,11 @@ describe("Outrider", () => {
     expect(targets(pinned, "e3")).toEqual([]);
   });
 
-  it("gives check with its second jump, which can be blocked", () => {
-    expect(isInCheck(fromFen("8/8/8/3k4/8/8/8/KN6 b - - 0 1", drafts), "b")).toBe(true);
-    expect(isInCheck(fromFen("8/8/8/3k4/8/2p5/8/KN6 b - - 0 1", drafts), "b")).toBe(false);
-    const state = fromFen("8/8/8/3k4/8/8/3p4/KN2b3 b - - 0 1", drafts);
-    expect(isLegal(fromFen("8/8/8/3k4/1b6/8/8/KN6 b - - 0 1", drafts), move("b4", "c3"))).toBe(true);
-    expect(isLegal(state, move("d2", "d1", { promotion: "q" }))).toBe(false);
+  it("gives check with a single jump but not a double", () => {
+    expect(isInCheck(fromFen("8/8/8/8/8/2k5/8/KN6 b - - 0 1", drafts), "b")).toBe(true);
+    expect(isInCheck(fromFen("8/8/8/3k4/8/8/8/KN6 b - - 0 1", drafts), "b")).toBe(false);
+    // The enemy king may also step onto a tile only the second jump reaches.
+    expect(targets(fromFen("8/8/3k4/8/8/8/8/KN6 b - - 0 1", drafts), "d6")).toContain("d5");
   });
 });
 
