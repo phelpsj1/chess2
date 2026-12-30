@@ -1,8 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import { CODE_LENGTH, CODE_LETTERS } from "@/gameCode";
 import { Refused } from "./room";
 import { getStore, type Store } from "./store";
 
-export const newId = () => randomBytes(9).toString("base64url");
+/** The code in a share link. Short, so the caller must handle one that is already taken. */
+export const newId = () =>
+  Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
 export const newToken = () => randomBytes(24).toString("base64url");
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 

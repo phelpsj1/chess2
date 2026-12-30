@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Color } from "@/game";
+import { useHoldRefresh } from "./hotRefresh";
 import { PieceIcon } from "./PieceIcon";
 import { createRoom } from "./useRoom";
 
@@ -14,6 +15,7 @@ export function Home() {
   const [color, setColor] = useState<Color | "random">("random");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useHoldRefresh(busy);
 
   async function create() {
     setBusy(true);

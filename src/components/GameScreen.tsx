@@ -6,6 +6,7 @@ import {
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
 import { FeedbackButton } from "./FeedbackButton";
+import { useHoldRefresh } from "./hotRefresh";
 import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
@@ -87,6 +88,8 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, children }:
   const selected = canAct ? chosen : null;
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
+  const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
+  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null);
 
   function select(square: Square | null) {
     setSelected(square);

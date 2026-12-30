@@ -7,12 +7,14 @@ import type { RoomView } from "@/server/room";
 import { DraftPicker, Reveal } from "./DraftScreen";
 import { DrawPrompt } from "./DrawPrompt";
 import { GameScreen } from "./GameScreen";
+import { useHoldRefresh } from "./hotRefresh";
 import { COLOR_NAME } from "./labels";
 import { useRoom } from "./useRoom";
 
 export function OnlineGame({ id }: { id: string }) {
   const room = useRoom(id);
   const { view, fatal, offline, notice } = room;
+  useHoldRefresh(room.busy);
 
   if (fatal) {
     return (

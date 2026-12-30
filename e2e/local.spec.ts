@@ -172,6 +172,10 @@ test.describe("knight powers", () => {
     const board = await startLocal(page, army({ n: "Outrider" }));
     await board.play("g1e5");
     await board.expectPiece("e5", "wN");
+    // The second jump cannot capture.
+    await board.play("d7d5");
+    await board.expectRefused("b1", "d5");
+    await board.expectPiece("d5", "bP");
   });
   test("Reaper blasts everything within 1 tile, after confirming", async ({ page }) => {
     const board = await startLocal(page, army({ n: "Reaper" }));

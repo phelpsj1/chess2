@@ -5,6 +5,7 @@ import { applyAction, type Color, type Draft, type GameState, getResult, newGame
 import { DraftPicker, PassDevice, Reveal } from "./DraftScreen";
 import { DrawPrompt } from "./DrawPrompt";
 import { GameScreen } from "./GameScreen";
+import { useKeepOverRefresh } from "./hotRefresh";
 import { COLOR_NAME } from "./labels";
 
 type Phase =
@@ -16,6 +17,7 @@ type Phase =
 
 export function LocalGame() {
   const [phase, setPhase] = useState<Phase>({ name: "draft", color: "w" });
+  useKeepOverRefresh("chess2:local", phase, setPhase);
 
   switch (phase.name) {
     case "draft":

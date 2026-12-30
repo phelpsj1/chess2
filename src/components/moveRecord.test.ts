@@ -63,6 +63,13 @@ describe("replay", () => {
     expect(moveRecord(applyAction(old, move("e2", "e4")))).toBeNull();
   });
 
+  it("still replays an Outrider's second-jump capture from before that was banned", () => {
+    const start = play(game({ n: "outrider" }), "a2a3", "e7e5");
+    const old = play(applyAction(start, move("g1", "f3", { then: sq("e5") })), "a7a6");
+    expect(moves(old)).toEqual(["a3", "e5", "nxe5", "a6"]);
+    expect(moveRecord(old)!.turns.at(-1)!.state).toEqual(old);
+  });
+
   it("gives up quietly if the log no longer fits the rules", () => {
     expect(moveRecord({ ...game(), log: [move("e4", "e5")] })).toBeNull();
   });
