@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { GAMES_PER_HOUR } from "../src/server/limit";
 import { army, Board, draft, PLAIN } from "./helpers";
 
 /** Two people in separate browsers. White creates the link and Black joins. */
@@ -166,4 +167,17 @@ test("resigning ends the game for both @phone", async ({ browser }) => {
 test("an unknown link explains itself", async ({ page }) => {
   await page.goto("./play/nope");
   await expect(page.getByText("This game does not exist or has expired")).toBeVisible();
+});
+
+test("creating too many games explains when to try again", async ({ browser }) => {
+  test.skip(!!process.env.E2E_URL, "Would use up the real limit, and Vercel ignores the made-up address");
+  const context = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "203.0.113.7" } });
+  for (let i = 0; i < GAMES_PER_HOUR; i++) {
+    expect((await context.request.post("./api/rooms", { data: { color: "w" } })).status()).toBe(200);
+  }
+  const page = await context.newPage();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Create a share link" }).click();
+  await expect(page.getByText(/Too many new games from your network. Try again in \d+ minutes?/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create a share link" })).toBeEnabled();
 });

@@ -11,6 +11,8 @@ export interface Store {
   version(id: string): Promise<number | null>;
   /** Saves only if the stored version is still `expected` (0 for a new room). */
   save(id: string, room: Room, expected: number): Promise<boolean>;
+  /** Adds one to a counter and returns the new count. The counter goes away after `seconds`. */
+  count(key: string, seconds: number): Promise<number>;
 }
 
 /** Unused rooms disappear on their own. Every change restarts the clock. */
@@ -51,12 +53,18 @@ function redisStore(url: string, token: string): Store {
       const args = [expected, JSON.stringify(room), LIFETIME_SECONDS];
       return (await command<number>("EVAL", SAVE_IF_UNCHANGED, 1, key(id), ...args)) === 1;
     },
+    async count(key, seconds) {
+      const count = await command<number>("INCR", key);
+      if (count === 1) await command("EXPIRE", key, seconds);
+      return count;
+    },
   };
 }
 
 /** For local development and tests. Lost when the process stops. */
 export function memoryStore(): Store {
   const rooms = new Map<string, { json: string; version: number }>();
+  const counts = new Map<string, number>();
   return {
     async get(id) {
       const found = rooms.get(id);
@@ -69,6 +77,11 @@ export function memoryStore(): Store {
       if ((rooms.get(id)?.version ?? 0) !== expected) return false;
       rooms.set(id, { json: JSON.stringify(room), version: expected + 1 });
       return true;
+    },
+    async count(key) {
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      return count;
     },
   };
 }
