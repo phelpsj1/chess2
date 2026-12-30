@@ -2,10 +2,11 @@ import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
   type Action, blastArea, type Color, fromName,
-  type GameState, getResult, legalActions, type Result, type Square, toName, variantOf,
+  type GameState, getResult, legalActions, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
-import { COLOR_NAME, PIECE_NAME } from "./labels";
+import { FeedbackButton } from "./FeedbackButton";
+import { COLOR_NAME, endText, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
 import { useStartAtTop } from "./useStartAtTop";
@@ -38,13 +39,13 @@ interface Props {
   /** Whose pieces this screen may move. `both` is two people sharing one device. */
   viewer: Color | "both" | null;
   onAction: (action: Action) => void;
-  /** Replaces the headline when the game ended for a reason outside the rules engine. */
-  outcome?: string;
+  /** Who gave up, which ends the game outside the rules engine. */
+  resigned?: Color | null;
   /** Extra controls below the powers. */
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, onAction, outcome, children }: Props) {
+export function GameScreen({ state, viewer, onAction, resigned, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -65,7 +66,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   const actions = useMemo(() => legalActions(state), [state]);
   const result = useMemo(() => getResult(state), [state]);
   const canAct =
-    !past && result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
+    !past && result.status === "playing" && !resigned && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
 
@@ -193,7 +194,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
       <aside className="contents">
         <div aria-live="polite" className="wide:col-start-2">
           <h1 data-testid="headline" className="text-xl lg:text-2xl font-semibold tracking-tight">
-            {outcome ?? headline(state, result, viewer)}
+            {endText(result, resigned) ?? headline(state, viewer)}
           </h1>
         </div>
 
@@ -229,7 +230,18 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
           </details>
         ))}
 
-        {children}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          {children}
+          <FeedbackButton
+            game={{
+              drafts: state.drafts,
+              log: state.log,
+              viewer,
+              resigned,
+              lookingAt: past ? lookingAt : null,
+            }}
+          />
+        </div>
         </div>
       </aside>
     </main>
@@ -240,20 +252,14 @@ function radiusOf(state: GameState, square: Square): number | undefined {
   return variantOf(state, state.board[square]!).blastRadius;
 }
 
-function headline(state: GameState, result: Result, viewer: Props["viewer"]): string {
+function headline(state: GameState, viewer: Props["viewer"]): string {
   const mine = viewer === state.turn;
   if (state.pending) {
     if (mine) return "Choose where your opponent’s queen returns";
     if (viewer !== "both") return `${COLOR_NAME[state.turn]} is choosing where the queen returns`;
     return `${COLOR_NAME[state.turn]}, choose where ${COLOR_NAME[state.pending.color]}’s queen returns`;
   }
-  switch (result.status) {
-    case "checkmate": return `Checkmate. ${COLOR_NAME[result.winner]} wins`;
-    case "stalemate": return "Draw by stalemate";
-    case "threefold": return "Draw by repetition";
-    case "fiftyMove": return "Draw by the 50-move rule";
-    case "playing": return mine ? "Your turn" : `${COLOR_NAME[state.turn]} to move`;
-  }
+  return mine ? "Your turn" : `${COLOR_NAME[state.turn]} to move`;
 }
 
 function choiceLabel(action: Action): string {

@@ -26,3 +26,5 @@ The first browser test run may need `npx playwright install chromium`.
 ## Deploy it
 
 Import the repo into Vercel with the default settings. For online games, add an Upstash Redis database from the project's Storage tab, connect it to the project, then redeploy.
+
+The in-game feedback button files public GitHub issues labeled `player feedback`. It needs a fine-grained GitHub token, made by the repo's owner for this repo only, with read and write access to Issues and nothing else. Save it in Vercel as `GITHUB_ISSUES_TOKEN`, then redeploy. When the token expires, replace it the same way.

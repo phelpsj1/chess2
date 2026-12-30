@@ -90,11 +90,7 @@ function Stage({ view, busy, send }: StageProps) {
     <GameScreen
       state={state}
       viewer={you}
-      outcome={
-        view.resigned
-          ? `${COLOR_NAME[view.resigned]} resigned. ${COLOR_NAME[view.resigned === "w" ? "b" : "w"]} wins`
-          : undefined
-      }
+      resigned={view.resigned}
       onAction={(action) => send({ type: "action", action, version: view.version })}
     >
       {!you && <p className="text-muted">You’re watching this game.</p>}

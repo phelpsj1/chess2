@@ -71,7 +71,7 @@ export function viewFor(room: Room, version: number, seat: string | null): RoomV
 }
 
 /** Checks picks from a client and drops anything unexpected. `basic` is not draftable. */
-function readDraft(picks: unknown): Draft {
+export function readDraft(picks: unknown): Draft {
   const given = (picks ?? {}) as Record<string, unknown>;
   const entries = TYPES.map((type) => {
     const id = given[type];
@@ -85,7 +85,7 @@ const canonical = (action: unknown) =>
   JSON.stringify(Object.entries((action ?? {}) as object).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 /** The engine's own copy of the requested action, or null if it is not legal. */
-function findLegal(state: GameState, action: unknown): Action | null {
+export function findLegal(state: GameState, action: unknown): Action | null {
   const wanted = canonical(action);
   return legalActions(state).find((legal) => canonical(legal) === wanted) ?? null;
 }
