@@ -6,7 +6,7 @@ import {
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
 import { FeedbackButton } from "./FeedbackButton";
-import { COLOR_NAME, endText, PIECE_NAME } from "./labels";
+import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
 import { useStartAtTop } from "./useStartAtTop";
@@ -39,13 +39,15 @@ interface Props {
   /** Whose pieces this screen may move. `both` is two people sharing one device. */
   viewer: Color | "both" | null;
   onAction: (action: Action) => void;
-  /** Who gave up, which ends the game outside the rules engine. */
-  resigned?: Color | null;
+  /** How the players ended the game themselves, outside the rules engine. */
+  ended?: Ended;
+  /** Something to answer, shown right under the board on phones. */
+  prompt?: ReactNode;
   /** Extra controls below the powers. */
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, onAction, resigned, children }: Props) {
+export function GameScreen({ state, viewer, onAction, ended, prompt, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -66,7 +68,7 @@ export function GameScreen({ state, viewer, onAction, resigned, children }: Prop
   const actions = useMemo(() => legalActions(state), [state]);
   const result = useMemo(() => getResult(state), [state]);
   const canAct =
-    !past && result.status === "playing" && !resigned && (viewer === "both" || viewer === state.turn);
+    !past && result.status === "playing" && !ended && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
 
@@ -194,11 +196,12 @@ export function GameScreen({ state, viewer, onAction, resigned, children }: Prop
       <aside className="contents">
         <div aria-live="polite" className="wide:col-start-2">
           <h1 data-testid="headline" className="text-xl lg:text-2xl font-semibold tracking-tight">
-            {endText(result, resigned) ?? headline(state, viewer)}
+            {endText(result, ended) ?? headline(state, viewer)}
           </h1>
         </div>
 
         <div className="space-y-5 wide:col-start-2">
+        <div aria-live="polite" className="empty:hidden">{prompt}</div>
         {canAct && <ActionPanel
           state={state}
           selected={selected}
@@ -237,7 +240,7 @@ export function GameScreen({ state, viewer, onAction, resigned, children }: Prop
               drafts: state.drafts,
               log: state.log,
               viewer,
-              resigned,
+              ended,
               lookingAt: past ? lookingAt : null,
             }}
           />

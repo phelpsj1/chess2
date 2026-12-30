@@ -11,6 +11,18 @@ export interface Room {
   state: GameState | null;
   resigned: Color | null;
   rematch: Record<Color, boolean>;
+  /** Missing in games begun before draws could be offered. */
+  draw?: DrawTalk;
+  /** The oldest version with this same position, when only draw offers changed since. */
+  positionSince?: number;
+}
+
+export interface DrawTalk {
+  /** The offer waiting for an answer, and the room version that first showed it. */
+  offer: { by: Color; version: number } | null;
+  /** Who has used their offer. Each player gets one per move of their own. */
+  asked: Record<Color, boolean>;
+  agreed: boolean;
 }
 
 /** What one visitor may know. */
@@ -23,6 +35,7 @@ export interface RoomView {
   state: GameState | null;
   resigned: Color | null;
   rematch: Record<Color, boolean>;
+  draw: { offeredBy: Color | null; asked: Record<Color, boolean>; agreed: boolean };
 }
 
 export type RoomRequest =
@@ -30,6 +43,8 @@ export type RoomRequest =
   | { type: "draft"; picks: Draft }
   | { type: "action"; action: Action; version: number }
   | { type: "resign" }
+  | { type: "offerDraw" }
+  | { type: "answerDraw"; accept: boolean }
   | { type: "rematch" };
 
 /** A request the rules of the room do not allow. */
@@ -41,6 +56,7 @@ export class Refused extends Error {
 
 const TYPES: DraftType[] = ["p", "r", "n", "b", "q"];
 const neither = () => ({ w: false, b: false });
+const drawOf = (room: Room): DrawTalk => room.draw ?? { offer: null, asked: neither(), agreed: false };
 
 export function newRoom(color: Color, seat: string): Room {
   return {
@@ -58,6 +74,7 @@ export function seatOf(room: Room, seat: string | null): Color | null {
 }
 
 export function viewFor(room: Room, version: number, seat: string | null): RoomView {
+  const { offer, asked, agreed } = drawOf(room);
   return {
     version,
     you: seatOf(room, seat),
@@ -67,6 +84,7 @@ export function viewFor(room: Room, version: number, seat: string | null): RoomV
     state: room.state,
     resigned: room.resigned,
     rematch: room.rematch,
+    draw: { offeredBy: offer?.by ?? null, asked, agreed },
   };
 }
 
@@ -91,7 +109,8 @@ export function findLegal(state: GameState, action: unknown): Action | null {
 }
 
 const isOver = (room: Room) =>
-  room.resigned !== null || (room.state !== null && getResult(room.state).status !== "playing");
+  room.resigned !== null || drawOf(room).agreed ||
+  (room.state !== null && getResult(room.state).status !== "playing");
 
 /** Applies a request and returns the new room. Never changes its input. */
 export function handle(room: Room, version: number, seat: string, request: RoomRequest): Room {
@@ -114,15 +133,48 @@ export function handle(room: Room, version: number, seat: string, request: RoomR
     }
     case "action": {
       if (!room.state || isOver(room)) throw new Refused("There is no game in progress");
-      if (request.version !== version) throw new Refused("The game has moved on");
+      // A draw offer arriving first does not make a move stale.
+      const current = request.version >= (room.positionSince ?? version) && request.version <= version;
+      if (!current) throw new Refused("The game has moved on");
       if (room.state.turn !== you) throw new Refused("It is not your turn");
       const action = findLegal(room.state, request.action);
       if (!action) throw new Refused("That is not a legal action", 400);
-      return { ...room, state: applyAction(room.state, action) };
+      const draw = drawOf(room);
+      // Moving turns down the opponent's offer, unless it arrived too late for this player to see.
+      const seen = draw.offer && draw.offer.by !== you && draw.offer.version <= request.version;
+      const offer = seen ? null : draw.offer;
+      return {
+        ...room,
+        state: applyAction(room.state, action),
+        draw: { ...draw, offer, asked: { ...draw.asked, [you]: offer?.by === you } },
+        positionSince: undefined,
+      };
     }
     case "resign":
       if (!room.state || isOver(room)) throw new Refused("There is no game in progress");
       return { ...room, resigned: you };
+    case "offerDraw": {
+      if (!room.state || isOver(room)) throw new Refused("There is no game in progress");
+      const draw = drawOf(room);
+      // Both players want a draw.
+      if (draw.offer && draw.offer.by !== you) return { ...room, draw: { ...draw, offer: null, agreed: true } };
+      if (draw.asked[you]) throw new Refused("You can offer a draw again after your next move");
+      return {
+        ...room,
+        draw: { ...draw, offer: { by: you, version: version + 1 }, asked: { ...draw.asked, [you]: true } },
+        positionSince: room.positionSince ?? version,
+      };
+    }
+    case "answerDraw": {
+      if (!room.state || isOver(room)) throw new Refused("There is no game in progress");
+      const draw = drawOf(room);
+      if (!draw.offer || draw.offer.by === you) throw new Refused("There is no draw offer to answer");
+      return {
+        ...room,
+        draw: { ...draw, offer: null, agreed: request.accept === true },
+        positionSince: room.positionSince ?? version,
+      };
+    }
     case "rematch": {
       if (!isOver(room)) throw new Refused("The game is not over");
       const rematch = { ...room.rematch, [you]: true };

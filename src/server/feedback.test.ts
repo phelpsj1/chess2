@@ -41,7 +41,7 @@ describe("ticket", () => {
   it("describes special actions, flipped rooks and resigning", () => {
     const state = act(newGame({ w: WHITE, b: BLACK }), { type: "flip", from: sq("a1") });
     const { body } = issueFor(report(state, {
-      game: { drafts: state.drafts, log: state.log, viewer: "both", resigned: "b", lookingAt: 0 },
+      game: { drafts: state.drafts, log: state.log, viewer: "both", ended: "b", lookingAt: 0 },
     }));
     expect(body).toContain("rook a1 flips");
     expect(body).toContain("**Flipped rooks:** a1");

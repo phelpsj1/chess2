@@ -1,4 +1,4 @@
-import { COLOR_NAME, DRAFT_ORDER, draftedVariant, endText, PIECE_NAME } from "@/components/labels";
+import { COLOR_NAME, DRAFT_ORDER, draftedVariant, type Ended, endText, PIECE_NAME } from "@/components/labels";
 import { moveRecord } from "@/components/moveRecord";
 import { applyAction, type Color, type GameState, getResult, newGame, toName } from "@/game";
 import { findLegal, readDraft, Refused } from "./room";
@@ -20,7 +20,7 @@ export interface GameReport {
   drafts: GameState["drafts"];
   log: GameState["log"];
   viewer: Color | "both" | null;
-  resigned?: Color | null;
+  ended?: Ended;
   /** The number of turns in the earlier position on the board, if the player was looking back. */
   lookingAt: number | null;
 }
@@ -39,7 +39,7 @@ interface Feedback {
   /** Null if the moves were missing or did not replay under the current rules. */
   state: GameState | null;
   viewer: GameReport["viewer"];
-  resigned: Color | null;
+  ended: Ended;
   lookingAt: number | null;
   screen: string;
 }
@@ -89,14 +89,14 @@ export function readFeedback(body: Record<string, unknown>): () => Feedback {
   const game = fields(body.game);
   const screen = fields(body.screen);
   const [width, height] = [wholeNumber(screen.width), wholeNumber(screen.height)];
-  const { viewer, resigned } = game;
+  const { viewer, ended } = game;
   // Replaying takes a moment, so it waits until the sender is known to be within the limit.
   return () => ({
     kind: kind as FeedbackKind,
     message,
     state: replay(game),
     viewer: isColor(viewer) || viewer === "both" ? viewer : null,
-    resigned: isColor(resigned) ? resigned : null,
+    ended: isColor(ended) || ended === "draw" ? ended : null,
     lookingAt: wholeNumber(game.lookingAt),
     screen: width && height ? `${width} × ${height}${screen.touch === true ? ", touch" : ""}` : "unknown",
   });
@@ -124,7 +124,7 @@ function diagram({ board }: GameState): string {
   return [...rows, "", "   a b c d e f g h"].join("\n");
 }
 
-function gameSections(state: GameState, { viewer, resigned, lookingAt }: Feedback): string[] {
+function gameSections(state: GameState, { viewer, ended, lookingAt }: Feedback): string[] {
   const { turns } = moveRecord(state)!;
   const dead = (color: Color) => state.dead[color].map((type) => PIECE_NAME[type]).join(", ") || "none";
   const flipped = state.board.flatMap((piece, square) => (piece?.flipped ? [toName(square)] : []));
@@ -144,7 +144,7 @@ function gameSections(state: GameState, { viewer, resigned, lookingAt }: Feedbac
     "## Game",
     [
       `- **Sender:** ${sender}`,
-      `- **Status:** ${endText(getResult(state), resigned) ?? `${COLOR_NAME[state.turn]} to move`}`,
+      `- **Status:** ${endText(getResult(state), ended) ?? `${COLOR_NAME[state.turn]} to move`}`,
       `- **Turns played:** ${turns.length}`,
       ...(lookingAt !== null && lookingAt < turns.length
         ? [`- **Looking back at:** the position after ${lookingAt} turns`]
