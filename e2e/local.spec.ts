@@ -67,6 +67,21 @@ test.describe("standard rules", () => {
     await expect(board.headline()).toHaveText("Draw by repetition");
   });
 
+  test("draws when an offer is accepted @phone", async ({ page }) => {
+    const board = await startLocal(page);
+    await board.play("e2e4");
+    await board.press("Offer draw");
+    await expect(page.getByText("Black offers a draw. White, do you accept?")).toBeVisible();
+    await board.press("Decline");
+    await board.press("Offer draw");
+    await board.play("a7a6"); // playing on drops the offer
+    await expect(page.getByText(/offers a draw/)).toHaveCount(0);
+    await board.press("Offer draw");
+    await board.press("Accept draw");
+    await expect(board.headline()).toHaveText("Draw by agreement");
+    await board.expectRefused("d2", "d4");
+  });
+
   test("asks before leaving an unfinished game", async ({ page }) => {
     const board = await startLocal(page);
     page.once("dialog", (dialog) => dialog.dismiss());
