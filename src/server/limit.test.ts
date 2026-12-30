@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/rooms/route";
-import { GAMES_PER_HOUR, limitNewGames } from "./limit";
+import { GAMES_PER_DAY_FOR_ALL, GAMES_PER_HOUR, isLimitOff, limitNewGames } from "./limit";
 import { getStore, memoryStore, type Store } from "./store";
 
 const HOUR = 60 * 60_000;
@@ -47,6 +47,27 @@ describe("new game limit", () => {
   });
 });
 
+describe("while the limit is off", () => {
+  const OPEN = Date.UTC(2026, 11, 31, 1);
+
+  it("lets one network make more games than usual", async () => {
+    const store = memoryStore();
+    for (let i = 0; i <= GAMES_PER_HOUR; i++) await limitNewGames(store, from("203.0.113.1"), OPEN);
+  });
+
+  it("still stops at the most the free plans can host in a day", async () => {
+    const store = memoryStore();
+    for (let i = 0; i < GAMES_PER_DAY_FOR_ALL; i++) await limitNewGames(store, from(`203.0.113.${i}`), OPEN);
+    await expect(limitNewGames(store, from("198.51.100.1"), OPEN)).rejects.toMatchObject({ status: 429 });
+    await expect(limitNewGames(store, from("198.51.100.1"), OPEN + 24 * HOUR)).resolves.toBeUndefined();
+  });
+
+  it("comes back at midnight US Central at the end of 2026-12-31", () => {
+    expect(isLimitOff(Date.parse("2026-12-31T23:59:59-06:00"))).toBe(true);
+    expect(isLimitOff(Date.parse("2027-01-01T00:00:00-06:00"))).toBe(false);
+  });
+});
+
 describe("players coming through the Cloudflare Worker", () => {
   const CLOUDFLARE = "172.70.0.1";
   const through = (player: string, secret: string) => {
@@ -83,9 +104,11 @@ describe("players coming through the Cloudflare Worker", () => {
 describe("POST /api/rooms", () => {
   const shared = globalThis as { chessTwoStore?: Store };
   beforeEach(() => {
+    vi.useFakeTimers({ now: Date.UTC(2027, 5, 1), toFake: ["Date"] });
     shared.chessTwoStore = memoryStore();
   });
   afterEach(() => {
+    vi.useRealTimers();
     delete shared.chessTwoStore;
   });
 
