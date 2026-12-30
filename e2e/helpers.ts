@@ -33,6 +33,15 @@ export class Board {
     }
   }
 
+  /** The popup with this title. */
+  popup = (title: string) => this.page.getByRole("dialog", { name: title });
+  /** Checks what the result popup says, then closes it to get back to the board. */
+  async closeResult(title: string, reason: string) {
+    await expect(this.popup(title)).toContainText(reason);
+    await this.press("See the board");
+    await expect(this.popup(title)).toHaveCount(0);
+  }
+
   /** `piece` is a color and type like "wN", or a full name like "wR-stonewall-flipped". */
   async expectPiece(tile: string, piece: string) {
     const name = piece.includes("-") ? piece : new RegExp(`^${piece}(-[a-z]+)?$`);
@@ -60,4 +69,21 @@ export async function startLocal(page: Page, white: Army = PLAIN, black: Army = 
   await page.getByRole("button", { name: "Start game" }).click();
   await expect(page.getByTestId("headline")).toHaveText("White to move");
   return new Board(page);
+}
+
+/** Lists every animation the open page starts from now on. */
+export async function recordMotion(page: Page) {
+  await page.evaluate(() => {
+    const started: string[] = [];
+    Object.assign(window, { started });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      started.push((frames as Keyframe[]).map((frame) => frame.transform ?? "").join(" > "));
+      return animate.call(this, frames, options);
+    };
+  });
+  return {
+    /** What moved since the last call. */
+    take: () => page.evaluate(() => (window as unknown as { started: string[] }).started.splice(0)),
+  };
 }

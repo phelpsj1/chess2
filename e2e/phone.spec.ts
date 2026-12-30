@@ -30,6 +30,14 @@ for (const [width, height] of SIZES) {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await board.press("Offer draw");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (const part of [page.getByTestId("board"), board.popup("Draw offer")]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+      await board.press("Accept draw");
+      await expect(page.getByRole("button", { name: "See the board" })).toBeInViewport({ ratio: 1 });
+      await board.closeResult("Draw", "by agreement");
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);

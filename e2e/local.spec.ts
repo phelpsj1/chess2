@@ -47,14 +47,41 @@ test.describe("standard rules", () => {
     await board.tap("h7");
     await board.tap("g8");
     await expect(page.getByRole("button", { name: /Promote to/ })).toHaveCount(4);
+    // Pressing elsewhere or Escape takes it back.
+    await board.tile("d4").click({ force: true });
+    await expect(board.popup("Choose a piece")).toHaveCount(0);
+    await board.tap("h7");
+    await board.tap("g8");
+    await page.keyboard.press("Escape");
+    await expect(board.popup("Choose a piece")).toHaveCount(0);
+    await board.expectPiece("h7", "wP");
+    await board.tap("h7");
+    await board.tap("g8");
     await board.press("Promote to knight");
     await board.expectPiece("g8", "wN");
+  });
+
+  test("shows Black's promotion choices inside the board @phone", async ({ page }) => {
+    const board = await startLocal(page);
+    await board.play("a2a3", "h7h5", "g2g4", "h5g4", "h2h3", "g4h3", "a3a4", "h3h2", "a4a5");
+    await board.tap("h2");
+    await board.tap("g1");
+    const area = (await page.getByTestId("board").boundingBox())!;
+    // It slides in, so wait for it to settle.
+    await expect(async () => {
+      const choices = (await board.popup("Choose a piece").boundingBox())!;
+      expect(choices.y).toBeGreaterThan(area.y);
+      expect(choices.y + choices.height).toBeLessThanOrEqual(area.y + area.height + 1);
+    }).toPass();
+    await board.press("Promote to queen");
+    await board.expectPiece("g1", "bQ");
   });
 
   test("ends on checkmate and starts over", async ({ page }) => {
     const board = await startLocal(page, army({ b: "Zealot" }));
     await board.play("f2f3", "e7e5", "g2g4", "d8h4");
     await expect(board.headline()).toHaveText("Checkmate. Black wins");
+    await board.closeResult("Black wins", "by checkmate");
     await board.expectRefused("a2", "a3");
     await board.press("New game");
     await expect(page.getByText("White, draft your army")).toBeVisible();
@@ -65,15 +92,35 @@ test.describe("standard rules", () => {
     const shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"];
     await board.play(...shuffle, ...shuffle);
     await expect(board.headline()).toHaveText("Draw by repetition");
+    await expect(board.popup("Draw")).toContainText("by repetition");
+    await board.popup("Draw").getByRole("button", { name: "New game" }).click();
+    await expect(page.getByText("White, draft your army")).toBeVisible();
+  });
+
+  test("draws when an offer is accepted @phone", async ({ page }) => {
+    const board = await startLocal(page);
+    await board.play("e2e4");
+    await board.press("Offer draw");
+    await expect(page.getByText("Black offers a draw. White, do you accept?")).toBeVisible();
+    await board.press("Decline");
+    await board.press("Offer draw");
+    await board.play("a7a6"); // playing on drops the offer
+    await expect(page.getByText(/offers a draw/)).toHaveCount(0);
+    await board.press("Offer draw");
+    await board.press("Accept draw");
+    await expect(board.headline()).toHaveText("Draw by agreement");
+    await board.closeResult("Draw", "by agreement");
+    await board.expectRefused("d2", "d4");
   });
 
   test("asks before leaving an unfinished game", async ({ page }) => {
     const board = await startLocal(page);
-    page.once("dialog", (dialog) => dialog.dismiss());
     await board.press("New game");
+    await board.press("Cancel");
+    await expect(board.popup("Leave this game?")).toHaveCount(0);
     await expect(board.headline()).toHaveText("White to move");
-    page.once("dialog", (dialog) => dialog.accept());
     await board.press("New game");
+    await board.popup("Leave this game?").getByRole("button", { name: "New game" }).click();
     await expect(page.getByText("White, draft your army")).toBeVisible();
   });
 
@@ -157,6 +204,10 @@ test.describe("knight powers", () => {
     const board = await startLocal(page, army({ n: "Outrider" }));
     await board.play("g1e5");
     await board.expectPiece("e5", "wN");
+    // The second jump cannot capture.
+    await board.play("d7d5");
+    await board.expectRefused("b1", "d5");
+    await board.expectPiece("d5", "bP");
   });
   test("Reaper blasts everything within 1 tile, after confirming", async ({ page }) => {
     const board = await startLocal(page, army({ n: "Reaper" }));
@@ -306,6 +357,7 @@ test.describe("move history", () => {
   test("still works after checkmate", async ({ page }) => {
     const board = await startLocal(page, army({ b: "Zealot" }));
     await board.play("f2f3", "e7e5", "g2g4", "d8h4");
+    await board.closeResult("Black wins", "by checkmate");
     await board.press("Back one move");
     await board.expectPiece("d8", "bQ");
     await expect(board.headline()).toHaveText("Checkmate. Black wins");

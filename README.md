@@ -26,3 +26,16 @@ The first browser test run may need `npx playwright install chromium`.
 ## Deploy it
 
 Import the repo into Vercel with the default settings. For online games, add an Upstash Redis database from the project's Storage tab, connect it to the project, then redeploy.
+
+The in-game feedback button files public GitHub issues labeled `player feedback`. It needs a fine-grained GitHub token, made by the repo's owner for this repo only, with read and write access to Issues and nothing else. Save it in Vercel as `GITHUB_ISSUES_TOKEN`, then redeploy. When the token expires, replace it the same way.
+
+## Cloudflare
+
+joeis.here/chess2 goes through Cloudflare, on its free plan, before it reaches Vercel. Two things there limit abuse:
+
+- A rate limiting rule on the domain blocks a network for 10 seconds after 200 requests to `/chess2` in 10 seconds. It stops floods before they use up the Worker's 100,000 free requests a day. The free plan allows one such rule.
+- The Worker in `cloudflare/worker.js` passes requests to Vercel. It limits checks for moves, moves and feedback per network, and refuses large requests. The limits are in `cloudflare/wrangler.jsonc`.
+
+Merging does not deploy the Worker. After changing it, run `npx wrangler deploy` in `cloudflare/`. Its `PROXY_SECRET` is kept between deploys.
+
+The live site sends anyone who opens the Vercel address directly to joeis.here/chess2, so nobody skips these limits. It tells them apart by `PROXY_SECRET`, which must be the same in the Worker and in Vercel, or every page redirects to itself. The check is set when Vercel builds. To change the secret, remove it from Vercel and redeploy, change it in the Worker, then add the new one to Vercel and redeploy.

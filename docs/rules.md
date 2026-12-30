@@ -40,8 +40,9 @@ How to read this file:
 - Ruling: Decided as part of the same turn. Your king must be safe both after the capture and after the return, so a pinned Ambusher cannot capture and jump back.
 
 ### Outrider
-- Rule: Upon moving to an empty tile, may move an additional time in the same direction.
-- Ruling: One extra jump at most, using the same L shape in the same direction. The second jump may capture.
+- Rule: Upon moving to an empty tile, may move an additional time in the same direction. The second jump cannot capture.
+- Ruling: One extra jump at most, using the same L shape in the same direction. Both landing tiles must be empty. The first jump may capture, but that ends the move.
+- Ruling: Your king only needs to be safe where the Outrider finally lands. A second jump may block a check, even if the king is still in check after the first.
 
 ### Reaper
 - Rule: May sacrifice this as a move to destroy all pieces in a 1 tile radius.
@@ -56,6 +57,7 @@ How to read this file:
 - Rule: When another non-king piece is captured, may use the next move to sacrifice this and revive the piece on the bishop's tile. For a queen, both bishops must be sacrificed and the opponent chooses which bishop's tile it is revived on.
 - Ruling: Only for your own piece, and only on the turn right after the capture. Pieces lost to blasts or sacrifices do not count. A pawn cannot be revived on its promotion rank. A captured promoted piece is revived as the promoted piece, so a promoted queen costs two bishops.
 - Ruling: Reviving a queen needs two bishops on the board. If you have more than two, you choose which two to sacrifice. The revive is legal only if your king would be safe with either tile, so the opponent's choice can never leave you in check.
+- Ruling: One Saint may revive the other on its own tile. The board stays the same and the turn is used.
 
 ### Zealot
 - Rule: Upon hitting the side of the board, may continue in a perpendicular direction, but must move as many tiles as possible.
@@ -78,15 +80,16 @@ How to read this file:
 
 - **First step:** The long first step (2 tiles, or up to 3 for Lancer) is only for original pawns that have never moved. Pawns created by Scion or revived by Garrison or Saint never get it.
 - **Blasts:** Radius is a square area, so radius 1 is the 8 surrounding tiles and radius 2 is up to 24. Blasts destroy pieces of both colors, including kings. Flipped rooks are the only pieces that survive. Destroyed pieces do not trigger their own powers.
-- **Blasts and kings:** An enemy king inside the blast radius of a Reaper or Regent is in check, because the next move could destroy it. A king cannot move into, castle through or stay in that radius. You cannot set off a blast that would destroy your own king, and a blast you cannot legally set off for that reason does not give check.
+- **Blasts and kings:** An enemy king inside the blast radius of a Reaper or Regent is in check, because the next move could destroy it. A king cannot move into, castle through or stay in that radius. You cannot set off a blast that would destroy your own king, and a blast you cannot legally set off for that reason does not give check. A pin is not such a reason: a Reaper or Regent still gives check if its blast would only expose your king to another piece.
 - **Dead pieces:** Captured, blasted and sacrificed pieces all count as dead. A pawn that promoted is not a dead pawn.
-- **Check:** Every way of capturing by moving counts as an attack, including Zealot bounces and Outrider second jumps. Blast radius counts too, as described above. Non-capturing moves do not.
+- **Check:** Every way of capturing by moving counts as an attack, including Zealot bounces. Blast radius counts too, as described above. Non-capturing moves, such as Outrider second jumps, do not.
 - **King safety:** No action may leave your own king in check, including blasts, sacrifices and revives.
 - **Checkmate and stalemate:** Declared only when no legal action of any kind exists, including flips, sacrifices and revives.
 - **Castling:** Allowed with any rook variant under normal rules, unless the rook is flipped or was revived.
 - **Promotion:** To your drafted variant of queen, rook, bishop or knight.
 - **Draft:** Both players pick in secret, then picks are revealed together. Both may pick the same variants.
 - **Draws:** Threefold repetition and the 50-move rule apply. Any flip, sacrifice or revive resets the 50-move count. Both draws are automatic. There is no automatic draw for having too few pieces to mate.
+- **Draw offers:** Either player may offer a draw at any time, and the game is drawn if the opponent accepts. An offer stands until the opponent declines it or plays a move. A player who has offered must play a move before offering again.
 - **Repetition:** Positions match only if the board, turn, castling rights, en passant, flipped rooks, unmoved pawns, dead pieces and any available revive all match.
 
 ## Watch in playtesting

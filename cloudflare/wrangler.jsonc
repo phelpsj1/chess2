@@ -1,0 +1,20 @@
+// The Worker in front of joeis.here/chess2. See README.md for the rest of the Cloudflare setup.
+{
+  "name": "chess2-proxy",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "joeis.here/chess2", "zone_name": "joeis.here" },
+    { "pattern": "joeis.here/chess2/*", "zone_name": "joeis.here" }
+  ],
+  // Requests per network in each 60 seconds. Cloudflare counts roughly, and separately in each city.
+  // PROXY_SECRET is a Worker secret, so it is not listed here.
+  "ratelimits": [
+    // Checking for moves. One open game asks up to 40 times a minute.
+    { "name": "READS", "namespace_id": "2001", "simple": { "limit": 900, "period": 60 } },
+    // Moves, drafts, joining and new games.
+    { "name": "WRITES", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "FEEDBACK", "namespace_id": "2003", "simple": { "limit": 5, "period": 60 } }
+  ]
+}
