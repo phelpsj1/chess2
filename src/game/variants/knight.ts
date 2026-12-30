@@ -1,5 +1,5 @@
 import { blastAction, resolveBlast } from "../blast";
-import { cloneState, movesTo, relocate, resolveMove, steps } from "../board";
+import { cloneState, movesTo, quietMovesTo, relocate, resolveMove, steps } from "../board";
 import { KNIGHT_JUMPS, step } from "../geometry";
 import type { GameState, Square, Variant } from "../types";
 
@@ -36,7 +36,7 @@ const ambusher: Variant = {
   },
 };
 
-/** Tiles reachable by repeating a jump whose first landing tile is empty. */
+/** Jumps that can be repeated because the first landing tile is empty. */
 function doubleJumps(state: GameState, from: Square): { via: Square; to: Square }[] {
   return KNIGHT_JUMPS.flatMap((jump) => {
     const via = step(from, jump);
@@ -47,17 +47,14 @@ function doubleJumps(state: GameState, from: Square): { via: Square; to: Square 
 }
 
 const outrider: Variant = {
+  ...basic,
   name: "Outrider",
-  text: "After landing on an empty tile, it may make the same jump once more in the same direction.",
+  text: "After landing on an empty tile, it may make the same jump once more onto another empty tile. The second jump cannot capture.",
   actions: (state, from) => [
     ...basic.actions(state, from),
     ...doubleJumps(state, from).flatMap(({ via, to }) =>
-      movesTo(state, from, [to]).map((move) => ({ ...move, to: via, then: to })),
+      quietMovesTo(state, from, [to]).map((move) => ({ ...move, to: via, then: to })),
     ),
-  ],
-  attacks: (state, from) => [
-    ...attacks(state, from),
-    ...doubleJumps(state, from).map(({ to }) => to),
   ],
   resolve(draft, action) {
     if (action.type === "move") resolveMove(draft, action.from, action.then ?? action.to);

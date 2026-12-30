@@ -22,6 +22,8 @@ const throughCloudflare = VERCEL_ENV === "production" && PROXY_SECRET
 
 export default {
   basePath: BASE_PATH,
+  // Names this build, so open pages can tell when a newer one is live (hotRefresh.ts).
+  env: { BUILD_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "local" },
   redirects: async () => [
     ...throughCloudflare,
     // Sends addresses without the prefix to the same page under it.
