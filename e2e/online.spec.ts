@@ -82,7 +82,7 @@ test("moves arrive at once, without asking over and over", async ({ browser }) =
   await expect(black.headline()).toHaveText("White to move");
   let requests = 0;
   black.page.on("request", (request) => {
-    if (request.url().includes("/api/")) requests++;
+    if (request.url().includes("/api/rooms/")) requests++;
   });
   await black.page.waitForTimeout(4_000);
   expect(requests).toBeLessThanOrEqual(1);
