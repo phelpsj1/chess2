@@ -4,13 +4,23 @@ import { handle, Refused, type RoomRequest, viewFor } from "@/server/room";
 type Context = { params: Promise<{ id: string }> };
 
 const ATTEMPTS = 4;
+/** How long a waiting request is held. Cloudflare gives up on silent ones after 100 seconds. */
+const HOLD_MS = 25_000;
 const missing = () => new Refused("This game does not exist or has expired", 404);
 
-/** The room as this visitor may see it, or 204 if `?version=` is already current. */
+/**
+ * The room as this visitor may see it, or 204 if `?version=` is already current.
+ * With `&wait=1` the answer is held until something changes, so moves arrive at once.
+ */
 export async function GET(request: Request, { params }: Context) {
   return respond(async (store) => {
     const { id } = await params;
-    const known = new URL(request.url).searchParams.get("version");
+    const { searchParams } = new URL(request.url);
+    const known = searchParams.get("version");
+    if (known !== null && searchParams.has("wait")) {
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(HOLD_MS)]);
+      await store.waitForChange(id, Number(known), signal);
+    }
     if (known !== null && String(await store.version(id)) === known) {
       return new Response(null, { status: 204 });
     }
