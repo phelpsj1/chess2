@@ -1,22 +1,30 @@
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
   type Action, blastArea, type Color, fromName,
-  type GameState, getResult, legalActions, type Result, type Square, toName, variantOf,
+  type GameState, getResult, legalActions, type MoveAction, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
+import { GameOverPopup } from "./GameOverPopup";
 import { useHoldRefresh } from "./hotRefresh";
-import { COLOR_NAME, PIECE_NAME } from "./labels";
+import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
 import type { MarkColor } from "./marks";
 import { useMarks } from "./useMarks";
 import { useStartAtTop } from "./useStartAtTop";
 import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
+import { PromotionPicker } from "./PromotionPicker";
 
 /** Where a piece is dropped to play a move. For an Outrider's double jump, the second tile. */
 const landing = (action: Action): Square | null =>
   action.type === "move" ? (action.then ?? action.to) : null;
+
+const isPromotion = (action: Action): action is MoveAction =>
+  action.type === "move" && action.promotion !== undefined;
+
+/** Leaves the last move on show for a moment before the result covers it. */
+const RESULT_DELAY_MS = 900;
 
 /** Tiles an action touched, for showing the last turn. */
 function touched(action: Action | null): Square[] {
@@ -54,15 +62,17 @@ interface Props {
   /** Whose pieces this screen may move. `both` is two people sharing one device. */
   viewer: Color | "both" | null;
   onAction: (action: Action) => void;
-  /** Replaces the headline when the game ended for a reason outside the rules engine. */
-  outcome?: string;
+  /** How the players ended the game themselves, outside the rules engine. */
+  ended?: Ended;
   /** Something to answer, shown right under the board on phones. */
   prompt?: ReactNode;
+  /** What to do once the game is over. In the result popup, then under the board once that is closed. */
+  next?: ReactNode;
   /** Extra controls below the powers. */
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, onAction, outcome, prompt, children }: Props) {
+export function GameScreen({ state, viewer, onAction, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -83,8 +93,18 @@ export function GameScreen({ state, viewer, onAction, outcome, prompt, children 
   const actions = useMemo(() => legalActions(state), [state]);
   const result = useMemo(() => getResult(state), [state]);
   const canAct =
-    !past && result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
+    !past && result.status === "playing" && !ended && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
+  const over = result.status !== "playing" || !!ended;
+  const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
+  useEffect(() => {
+    if (!over) return;
+    const timer = setTimeout(() => setResultPopup("open"), RESULT_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setResultPopup("waiting"); // the server refused the last move, or a new game began
+    };
+  }, [over]);
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
@@ -147,6 +167,7 @@ export function GameScreen({ state, viewer, onAction, outcome, prompt, children 
       ? []
       : actions.flatMap((a) => (a.type === "move" && a.from === selected ? [landing(a)!] : [])),
   );
+  const promotions = canAct ? choices.filter(isPromotion) : [];
   const specials = actions.filter((a) =>
     a.type === "revive"
       ? selected !== null && a.bishops.includes(selected)
@@ -227,6 +248,17 @@ export function GameScreen({ state, viewer, onAction, outcome, prompt, children 
             }}
           />
           {/* Keeps presses from moving pieces or scrolling the page. */}
+          {promotions.length > 0 && (
+            <PromotionPicker
+              moves={promotions}
+              at={promotions[0].to}
+              near={near}
+              color={state.turn}
+              draft={state.drafts[state.turn]}
+              onPick={play}
+              onCancel={() => select(null)}
+            />
+          )}
           {drawing && <div className="absolute inset-0 z-30 cursor-crosshair touch-none" />}
         </div>
         <DeadPieces state={shown} color={near} />
@@ -235,12 +267,13 @@ export function GameScreen({ state, viewer, onAction, outcome, prompt, children 
       <aside className="contents">
         <div aria-live="polite" className="wide:col-start-2">
           <h1 data-testid="headline" className="text-xl lg:text-2xl font-semibold tracking-tight">
-            {outcome ?? headline(state, result, viewer)}
+            {endText(result, ended) ?? headline(state, viewer)}
           </h1>
         </div>
 
         <div className="space-y-5 wide:col-start-2">
         <div aria-live="polite" className="empty:hidden">{prompt}</div>
+        {over && resultPopup === "closed" && <div className="empty:hidden">{next}</div>}
         {drawing && (
           <div className="flex flex-wrap items-center gap-2">
             <p className="w-full">Tap a tile to mark it, or drag to draw an arrow. Only you see this.</p>
@@ -252,7 +285,7 @@ export function GameScreen({ state, viewer, onAction, outcome, prompt, children 
           state={state}
           selected={selected}
           swapping={swapping}
-          choices={choices}
+          choices={promotions.length > 0 ? [] : choices}
           unconfirmed={unconfirmed}
           specials={specials}
           canSwap={swaps.length > 0}
@@ -291,6 +324,16 @@ export function GameScreen({ state, viewer, onAction, outcome, prompt, children 
         {children}
         </div>
       </aside>
+      {over && resultPopup === "open" && (
+        <GameOverPopup
+          result={result}
+          ended={ended}
+          viewer={viewer}
+          onClose={() => setResultPopup("closed")}
+        >
+          {next}
+        </GameOverPopup>
+      )}
     </main>
   );
 }
@@ -299,25 +342,18 @@ function radiusOf(state: GameState, square: Square): number | undefined {
   return variantOf(state, state.board[square]!).blastRadius;
 }
 
-function headline(state: GameState, result: Result, viewer: Props["viewer"]): string {
+function headline(state: GameState, viewer: Props["viewer"]): string {
   const mine = viewer === state.turn;
   if (state.pending) {
     if (mine) return "Choose where your opponent’s queen returns";
     if (viewer !== "both") return `${COLOR_NAME[state.turn]} is choosing where the queen returns`;
     return `${COLOR_NAME[state.turn]}, choose where ${COLOR_NAME[state.pending.color]}’s queen returns`;
   }
-  switch (result.status) {
-    case "checkmate": return `Checkmate. ${COLOR_NAME[result.winner]} wins`;
-    case "stalemate": return "Draw by stalemate";
-    case "threefold": return "Draw by repetition";
-    case "fiftyMove": return "Draw by the 50-move rule";
-    case "playing": return mine ? "Your turn" : `${COLOR_NAME[state.turn]} to move`;
-  }
+  return mine ? "Your turn" : `${COLOR_NAME[state.turn]} to move`;
 }
 
 function choiceLabel(action: Action): string {
   if (action.type !== "move") return "";
-  if (action.promotion) return `Promote to ${PIECE_NAME[action.promotion]}`;
   return action.returnHome
     ? `Capture and return to ${toName(action.from)}`
     : `Capture and stay on ${toName(action.to)}`;

@@ -45,6 +45,8 @@ The move list and arrows replay `log` in the browser (`src/components/moveRecord
 
 Players can draw arrows and mark tiles (`src/components/useMarks.ts`), by right mouse button or the pencil button. Marks are private: they stay in the browser and are never sent to the server.
 
+Popups use `src/components/Popup.tsx`, never the browser's own `confirm`. A draw offer and the promotion choice are not in it, because the board has to stay usable or in view.
+
 ## Testing
 
 - Every variant needs tests for the power, its limits and its effect on check.
