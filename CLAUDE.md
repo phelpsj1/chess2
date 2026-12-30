@@ -54,4 +54,5 @@ Pawns need a flag for "original and never moved", because rank alone does not de
 - `src/server/room.ts` holds the room rules and is pure. `viewFor` is the only thing sent to clients.
 - Each save checks the version it read, so two requests at once cannot overwrite each other.
 - A player's seat is a secret token in their browser's local storage. Only its hash is stored.
+- `src/server/limit.ts` caps new games per network per hour. Upstash bills each call inside a Lua script as its own command, so keep commands per request low.
 - Redis is Upstash, read from `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without them, local runs use memory and Vercel answers 503.
