@@ -6,7 +6,12 @@ import type { Store } from "./store";
 /** A guess: plenty for friends sharing one connection. Change it freely. */
 export const GAMES_PER_HOUR = 20;
 
+/** Also guesses. */
+export const FEEDBACK_PER_HOUR = 5;
+export const FEEDBACK_PER_DAY = 50;
+
 const HOUR_SECONDS = 60 * 60;
+const DAY_SECONDS = 24 * HOUR_SECONDS;
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest();
 
@@ -38,17 +43,33 @@ function networkOf(request: Request): string {
 }
 
 /**
- * Counts a new game against the caller's network and refuses it past the limit.
- * Counts restart on the hour. Costs one database command, or two for the first game of the hour.
+ * Counts one more use of something against the caller's network and refuses it past the limit.
+ * Counts restart on the hour. Costs one database command, or two for the first use of the hour.
  */
-export async function limitNewGames(store: Store, request: Request, now = Date.now()): Promise<void> {
+async function limit(
+  store: Store, request: Request, now: number, use: { key: string; perHour: number; name: string },
+): Promise<void> {
   const seconds = Math.floor(now / 1000);
   // Hashed so that addresses are not stored as plain text.
   const network = sha256(networkOf(request)).toString("hex").slice(0, 32);
-  const key = `new-games:${network}:${Math.floor(seconds / HOUR_SECONDS)}`;
-  if ((await store.count(key, HOUR_SECONDS)) <= GAMES_PER_HOUR) return;
+  const key = `${use.key}:${network}:${Math.floor(seconds / HOUR_SECONDS)}`;
+  if ((await store.count(key, HOUR_SECONDS)) <= use.perHour) return;
 
   const minutes = Math.ceil((HOUR_SECONDS - (seconds % HOUR_SECONDS)) / 60);
   const wait = minutes === 1 ? "1 minute" : `${minutes} minutes`;
-  throw new Refused(`Too many new games from your network. Try again in ${wait}`, 429);
+  throw new Refused(`Too many ${use.name} from your network. Try again in ${wait}`, 429);
+}
+
+export const limitNewGames = (store: Store, request: Request, now = Date.now()) =>
+  limit(store, request, now, { key: "new-games", perHour: GAMES_PER_HOUR, name: "new games" });
+
+/** Also capped for everyone together, so that nobody can flood the ticket list from many networks. */
+export async function limitFeedback(store: Store, request: Request, now = Date.now()): Promise<void> {
+  await limit(store, request, now, {
+    key: "feedback", perHour: FEEDBACK_PER_HOUR, name: "feedback messages",
+  });
+  const day = Math.floor(now / 1000 / DAY_SECONDS);
+  if ((await store.count(`feedback-all:${day}`, DAY_SECONDS)) > FEEDBACK_PER_DAY) {
+    throw new Refused("We’ve had a lot of feedback today. Please try again tomorrow", 429);
+  }
 }

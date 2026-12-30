@@ -1,6 +1,6 @@
 /**
- * Asks a player to answer the other's draw offer. It leaves the board free, to look at or play on:
- * on upright phones it sits at the bottom of the screen, elsewhere beside the board.
+ * Asks a player to answer the other's draw offer. It sits under or beside the board rather
+ * than over it, so the player can study the position or play on.
  */
 export function DrawPrompt({ text, busy, onAnswer }: {
   text: string;
@@ -11,7 +11,7 @@ export function DrawPrompt({ text, busy, onAnswer }: {
     <div
       role="dialog"
       aria-label="Draw offer"
-      className="pop-in fixed inset-x-2 bottom-2 z-20 rounded-lg border border-accent bg-white p-4 shadow-xl wide:static wide:shadow-md"
+      className="pop-in rounded-lg border border-accent bg-white p-4 shadow-md"
     >
       <p>{text}</p>
       <div className="mt-3 grid grid-cols-2 gap-2">

@@ -5,6 +5,7 @@ import {
   type GameState, getResult, legalActions, type MoveAction, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
+import { FeedbackButton } from "./FeedbackButton";
 import { GameOverPopup } from "./GameOverPopup";
 import { useHoldRefresh } from "./hotRefresh";
 import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
@@ -321,7 +322,18 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
           </details>
         ))}
 
-        {children}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          {children}
+          <FeedbackButton
+            game={{
+              drafts: state.drafts,
+              log: state.log,
+              viewer,
+              ended,
+              lookingAt: past ? lookingAt : null,
+            }}
+          />
+        </div>
         </div>
       </aside>
       {over && resultPopup === "open" && (

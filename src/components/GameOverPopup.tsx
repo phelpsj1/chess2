@@ -36,7 +36,7 @@ export function GameOverPopup({ result, ended, viewer, onClose, children }: {
         <p className="mt-1 text-muted">{endReason(result, ended)}</p>
         <div className="my-5 flex justify-center gap-4 short:my-3">
           {sides.map((color) => (
-            <div key={color} className={`w-24 ${winner && winner !== color ? "opacity-50" : ""}`}>
+            <div key={color} className={`w-24 short:w-16 ${winner && winner !== color ? "opacity-50" : ""}`}>
               <div
                 className={`rounded-md border-3 bg-[#7f9c8f] p-2 ${winner === color ? "border-accent" : "border-transparent"}`}
               >

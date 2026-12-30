@@ -80,6 +80,19 @@ test("a player cannot move the opponent's pieces or play out of turn", async ({ 
   await white.expectRefused("d2", "d3");
 });
 
+test("moves arrive at once, without asking over and over", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await expect(black.headline()).toHaveText("White to move");
+  let requests = 0;
+  black.page.on("request", (request) => {
+    if (request.url().includes("/api/rooms/")) requests++;
+  });
+  await black.page.waitForTimeout(4_000);
+  expect(requests).toBeLessThanOrEqual(1);
+  await white.play("e2e4");
+  await expect(black.headline()).toHaveText("Your turn", { timeout: 1_000 });
+});
+
 test("a share link has a short code that also works in capitals", async ({ browser }) => {
   const { white, link } = await startOnline(browser);
   const code = link.split("/play/")[1];
