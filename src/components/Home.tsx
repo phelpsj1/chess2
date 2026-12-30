@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Color } from "@/game";
+import { FeedbackButton } from "./FeedbackButton";
 import { useHoldRefresh } from "./hotRefresh";
 import { PieceIcon } from "./PieceIcon";
 import { createRoom } from "./useRoom";
@@ -65,6 +66,20 @@ export function Home() {
         <Link className="btn" href="/local">Play on this device</Link>
       </div>
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
+      <p className="mt-3 text-sm text-muted">Free, with no sign-up.</p>
+
+      <section className="mt-10 border-t border-line pt-6">
+        <h2 className="text-xl font-semibold tracking-tight">How it works</h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5">
+          <li>Send the link to a friend, or share one device.</li>
+          <li>Each of you secretly picks one of three powers for your pawns, rooks, knights, bishops and queen.</li>
+          <li>The picks are revealed, and you play chess with them. Checkmate wins.</li>
+        </ol>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Link className="btn" href="/powers">See all 15 powers</Link>
+          <FeedbackButton game={null} />
+        </div>
+      </section>
     </main>
   );
 }

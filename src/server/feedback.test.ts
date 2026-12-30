@@ -84,6 +84,12 @@ describe("ticket", () => {
     expect(body).not.toContain("@someone");
   });
 
+  it("can be sent from outside a game", () => {
+    const { body } = issueFor(report(played(), { game: null }));
+    expect(body).toContain("not from a game");
+    expect(body).not.toContain("could not be read");
+  });
+
   it.each([
     ["no message", { message: "  " }],
     ["only hidden characters", { message: "\u200b" }],

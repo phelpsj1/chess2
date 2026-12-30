@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { type Color, getResult } from "@/game";
 import type { RoomView } from "@/server/room";
 import { DraftPicker, Reveal } from "./DraftScreen";
@@ -185,6 +185,7 @@ function Rematch({ view, you, busy, onAsk }: {
 
 function ShareLink() {
   const [copied, setCopied] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const url = window.location.href;
   return (
     <div className="rounded-md border border-line bg-white p-4 text-left">
@@ -192,6 +193,7 @@ function ShareLink() {
       <div className="mt-2 flex flex-wrap gap-2">
         <input
           id="share"
+          ref={field}
           readOnly
           value={url}
           onFocus={(event) => event.target.select()}
@@ -206,8 +208,12 @@ function ShareLink() {
         <button
           className="btn"
           onClick={async () => {
-            await navigator.clipboard.writeText(url);
-            setCopied(true);
+            try {
+              await navigator.clipboard.writeText(url);
+              setCopied(true);
+            } catch {
+              field.current?.select(); // some in-app browsers do not allow it, so leave it ready to copy
+            }
           }}
         >
           {copied ? "Copied" : "Copy"}

@@ -1,4 +1,4 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/basePath";
 import type { FeedbackKind, FeedbackRequest, GameReport } from "@/server/feedback";
 
@@ -18,8 +18,12 @@ async function submit(request: FeedbackRequest): Promise<string> {
   return data.url;
 }
 
-/** Opens a form that files a ticket with the game attached. */
-export function FeedbackButton({ game }: { game: GameReport }) {
+/** Opens a form that files a ticket, with the game attached if there is one. */
+export function FeedbackButton({ game, asked = 0 }: {
+  game: GameReport | null;
+  /** Goes up each time something else on the page opens the form. */
+  asked?: number;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<FeedbackKind>("idea");
   const [message, setMessage] = useState("");
@@ -31,8 +35,11 @@ export function FeedbackButton({ game }: { game: GameReport }) {
   function open() {
     setError(null);
     setTicket(null);
-    dialog.current?.showModal();
+    if (!dialog.current?.open) dialog.current?.showModal();
   }
+  useEffect(() => {
+    if (asked > 0) open();
+  }, [asked]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -88,7 +95,7 @@ export function FeedbackButton({ game }: { game: GameReport }) {
           <div role="status">
             <h2 className="text-xl font-semibold tracking-tight">Thanks, your feedback was sent</h2>
             <div className="mt-5 flex flex-wrap gap-2">
-              <button className="btn-primary" onClick={close}>Back to the game</button>
+              <button className="btn-primary" onClick={close}>{game ? "Back to the game" : "Close"}</button>
               <a className="btn" href={ticket} target="_blank" rel="noreferrer">See the ticket</a>
             </div>
           </div>
@@ -121,7 +128,7 @@ export function FeedbackButton({ game }: { game: GameReport }) {
               className="mt-1 w-full rounded-md border short:h-16 border-line bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-accent"
             />
             <p className="mt-2 text-sm text-muted">
-              This makes a public ticket with your message, this game&rsquo;s moves and your browser type.
+              This makes a public ticket with your message{game && <>, this game&rsquo;s moves</>} and your browser type.
               Leave out anything private.
             </p>
             {error && <p role="alert" className="mt-3 text-danger">{error}</p>}

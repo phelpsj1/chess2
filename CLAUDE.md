@@ -12,6 +12,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 - The whole app is served under `/chess2`, set in `src/basePath.ts`. Next.js adds it to links and pages, but `fetch` calls must add it themselves.
 - `src/components/hotRefresh.ts` reloads open pages after a deploy, until the date set there. Call `useHoldRefresh` for anything a reload would lose.
 - `src/components/skins.ts` draws each power's look, in white and black. A new or renamed power needs one there, and a test checks that none is missing.
+- `src/app/opengraph-image.png` is the picture shown when a link is shared, and `icon.svg` and `apple-icon.png` are the tab icons. They are drawn from the skins, so redo them if those change.
 - `src/server/` handles rooms and Redis (multiplayer phase only).
 
 ## Engine contract
@@ -62,7 +63,7 @@ Popups use `src/components/Popup.tsx`, never the browser's own `confirm`. A draw
 - Hidden draft picks must never be sent to the opponent before the reveal.
 - Vercel sockets close at the function time limit and players may be on different instances, so clients must reconnect and reload state from Redis.
 - Clients ask `/api/rooms/[id]?version=N&wait=1`. The server holds the request for up to 25 seconds and answers the moment a save is published on the room's Redis channel, so moves arrive at once. If nothing is held (Redis cannot subscribe), clients fall back to checking on a timer.
-- To stay within free plan limits, hidden tabs stop asking and games quiet for 30 minutes are checked every 15 seconds instead of held. A held request keeps a Vercel server running, and Hobby includes about 180 hours of that a month, shared by all games.
+- To stay within free plan limits, requests are held only while a game is being played and someone moved in the last 5 minutes. Otherwise clients check on a timer that slows down (`pollDelay` in `useRoom.ts`), and hidden tabs stop asking. After failures they wait longer each time, up to a minute. A held request keeps a Vercel server running, and Hobby includes about 180 hours of that a month, shared by all games.
 - `src/server/room.ts` holds the room rules and is pure. `viewFor` is the only thing sent to clients.
 - A game's code is its id in the link: 6 characters, set in `src/gameCode.ts`. Games made before this have longer ids, which must keep working.
 - Each save checks the version it read, so two requests at once cannot overwrite each other.

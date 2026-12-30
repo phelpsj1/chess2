@@ -246,3 +246,20 @@ test("a draw offer can be declined, then accepted", async ({ browser }) => {
     await expect(player.page.getByRole("button", { name: "Rematch with colors swapped" })).toBeVisible();
   }
 });
+
+test("a struggling server is asked less and less often", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  let asked = 0;
+  await black.page.route("**/api/rooms/**", (route) => {
+    asked++;
+    // A hosting error page, which must not end the game.
+    return route.fulfill({ status: 503, contentType: "text/html", body: "Unavailable" });
+  });
+  await white.play("e2e4"); // ends the request already held
+  await black.page.reload();
+  await expect(black.page.getByText("Connection lost")).toBeVisible();
+  await black.page.waitForTimeout(9_000);
+  expect(asked).toBeLessThanOrEqual(5);
+  await black.page.unroute("**/api/rooms/**");
+  await expect(black.headline()).toHaveText("Your turn", { timeout: 15_000 });
+});

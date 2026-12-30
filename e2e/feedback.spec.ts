@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { startLocal } from "./helpers";
+import { army, startLocal } from "./helpers";
 
 const TICKET = "https://github.com/phelpsj1/chess2/issues/1";
 
@@ -32,6 +32,29 @@ test("feedback is sent with the game's moves @phone", async ({ page }) => {
   });
   await board.press("Back to the game");
   await board.play("d2d4");
+});
+
+test("feedback can be sent from the first page", async ({ page }) => {
+  const sent = await catchFeedback(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Feedback" }).click();
+  await expect(page.getByText("this game’s moves")).toHaveCount(0);
+  await page.getByLabel("What should change?").fill("Love it");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("link", { name: "See the ticket" })).toBeVisible();
+  expect(sent[0]).toMatchObject({ message: "Love it", game: null });
+});
+
+test("the result asks for feedback", async ({ page }) => {
+  const sent = await catchFeedback(page);
+  const board = await startLocal(page, army({ b: "Zealot" }));
+  await board.play("f2f3", "e7e5", "g2g4", "d8h4");
+  await board.press(/What did you think/);
+  await expect(board.popup("Black wins")).toHaveCount(0);
+  await page.getByLabel("What should change?").fill("Too quick");
+  await board.press("Send");
+  await expect(page.getByRole("link", { name: "See the ticket" })).toBeVisible();
+  expect(sent[0].game.log).toHaveLength(4);
 });
 
 test("a message that could not be sent is kept", async ({ page }) => {
