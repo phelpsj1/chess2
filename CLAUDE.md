@@ -1,0 +1,51 @@
+# Chess Two
+
+Two-player chess where each player drafts 1 of 3 variants per piece type. Played by share link, no login. Next.js and TypeScript, hosted on Vercel.
+
+`docs/rules.md` is the source of truth and changes often. If a rule is unclear, ask, and list it in the PR description. Do not invent a ruling silently.
+
+## Architecture
+
+- `src/game/` is a pure TypeScript rules engine. No React, network, randomness or clock access.
+- `src/game/variants/` has one file per piece type. Changing a power should only touch that file, its test and `docs/rules.md`.
+- `src/components/` is the UI, using react-chessboard. It never decides legality. It only shows what the engine returns.
+- `src/server/` handles rooms and Redis (multiplayer phase only).
+
+## Engine contract
+
+- `legalActions(state): Action[]`
+- `applyAction(state, action): GameState`, which returns a new state and never mutates
+- `GameState` is plain JSON so it can go straight into Redis
+
+A turn is one action. Follow-ups are fields on that action, so a turn never sits half finished:
+
+- `move`: from, to, optional promotion, optional `returnHome` (Ambusher), optional `then` (Outrider)
+- `flip`: Stonewall
+- `blast`: Reaper, Regent
+- `swapSacrifice`: Trickster
+- `revive`: Saint
+- `chooseReviveTile`: the one case where the opponent acts mid-turn (Saint reviving a queen)
+
+State must track: board, turn, drafts, dead pieces per side, the piece captured on the last turn, castling rights, last move, pending choice, position history and the 50-move count.
+
+Attack detection is separate from move generation. Bastion and Pastor have moves that cannot capture, while Zealot and Outrider can attack tiles in unusual ways.
+
+Blast radius counts as an attack on the enemy king: 1 tile around a Reaper, 2 around a Regent. It ignores blockers. It does not count when that blast would also destroy the attacker's own king. Flipped rooks survive every blast.
+
+King safety: apply the action, then check the king on the resulting board. Do this for every action type. Two cases need more:
+- Ambusher with `returnHome`: check after the capture and again after the return.
+- Saint reviving a queen: check both possible tiles. The action is legal only if both are safe.
+
+Pawns need a flag for "original and never moved", because rank alone does not decide who gets the long first step.
+
+## Testing
+
+- Every variant needs tests for the power, its limits and its effect on check.
+- Include a `basic` variant of each piece for tests only. With all basic pieces, legal move counts must match chess.js from several positions. chess.js is a dev dependency and is never used in the game.
+- Run tests, typecheck and build before pushing.
+
+## Multiplayer (later phase)
+
+- Clients send actions. The server checks each one against `legalActions` and saves the new state in Redis.
+- Hidden draft picks must never be sent to the opponent before the reveal.
+- Vercel sockets close at the function time limit and players may be on different instances, so clients must reconnect and reload state from Redis.
