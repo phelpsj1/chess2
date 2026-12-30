@@ -10,6 +10,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 - `src/game/variants/` has one file per piece type. Changing a power should only touch that file, its test and `docs/rules.md`.
 - `src/components/` is the UI, using react-chessboard. It never decides legality. It only shows what the engine returns.
 - The whole app is served under `/chess2`, set in `src/basePath.ts`. Next.js adds it to links and pages, but `fetch` calls must add it themselves.
+- `src/components/hotRefresh.ts` reloads open pages after a deploy, until the date set there. Call `useHoldRefresh` for anything a reload would lose.
 - `src/components/skins.ts` draws each power's look, in white and black. A new or renamed power needs one there, and a test checks that none is missing.
 - `src/server/` handles rooms and Redis (multiplayer phase only).
 

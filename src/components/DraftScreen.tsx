@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { type Color, type Draft, draftOptions, type DraftType, getVariant } from "@/game";
+import { useHoldRefresh } from "./hotRefresh";
 import { COLOR_NAME, DRAFT_ORDER, draftedVariant, PIECE_NAME } from "./labels";
 import { PieceIcon } from "./PieceIcon";
 import { useStartAtTop } from "./useStartAtTop";
@@ -11,6 +12,7 @@ export function DraftPicker({ color, busy = false, onDone }: {
 }) {
   useStartAtTop();
   const [picks, setPicks] = useState<Partial<Draft>>({});
+  useHoldRefresh(Object.keys(picks).length > 0);
   const left = DRAFT_ORDER.filter((type) => !picks[type]);
 
   return (
