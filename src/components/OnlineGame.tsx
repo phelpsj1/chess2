@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { type Color, getResult } from "@/game";
 import type { RoomView } from "@/server/room";
 import { DraftPicker, Reveal } from "./DraftScreen";
+import { DrawPrompt } from "./DrawPrompt";
 import { GameScreen } from "./GameScreen";
 import { COLOR_NAME } from "./labels";
 import { useRoom } from "./useRoom";
@@ -80,12 +81,12 @@ function Stage({ view, busy, send }: StageProps) {
   }
 
   const gameKey = JSON.stringify([you, state.drafts]);
-  const untouched = state.lastMove === null && view.resigned === null;
+  const untouched = state.lastMove === null && view.resigned === null && !view.draw.agreed;
   if (you && untouched && seenReveal !== gameKey) {
     return <Reveal drafts={state.drafts} onStart={() => setSeenReveal(gameKey)} />;
   }
 
-  const over = view.resigned !== null || getResult(state).status !== "playing";
+  const over = view.resigned !== null || view.draw.agreed || getResult(state).status !== "playing";
   return (
     <GameScreen
       state={state}
@@ -93,19 +94,39 @@ function Stage({ view, busy, send }: StageProps) {
       outcome={
         view.resigned
           ? `${COLOR_NAME[view.resigned]} resigned. ${COLOR_NAME[view.resigned === "w" ? "b" : "w"]} wins`
-          : undefined
+          : view.draw.agreed ? "Draw by agreement" : undefined
+      }
+      prompt={
+        you && !over && view.draw.offeredBy === (you === "w" ? "b" : "w") && (
+          <DrawPrompt
+            text="Your opponent offers a draw. Playing a move declines it."
+            busy={busy}
+            onAnswer={(accept) => {
+              if (!accept || confirm("End this game as a draw?")) send({ type: "answerDraw", accept });
+            }}
+          />
+        )
       }
       onAction={(action) => send({ type: "action", action, version: view.version })}
     >
       {!you && <p className="text-muted">You’re watching this game.</p>}
       {you && !over && (
-        <button
-          className="btn"
-          disabled={busy}
-          onClick={() => confirm("Resign this game?") && send({ type: "resign" })}
-        >
-          Resign
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="btn"
+            disabled={busy || view.draw.asked[you]}
+            onClick={() => confirm("Offer your opponent a draw?") && send({ type: "offerDraw" })}
+          >
+            {view.draw.offeredBy === you ? "Draw offered" : view.draw.asked[you] ? "Draw declined" : "Offer draw"}
+          </button>
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => confirm("Resign this game?") && send({ type: "resign" })}
+          >
+            Resign
+          </button>
+        </div>
       )}
       {you && over && <Rematch view={view} you={you} busy={busy} onAsk={() => send({ type: "rematch" })} />}
     </GameScreen>

@@ -40,11 +40,13 @@ interface Props {
   onAction: (action: Action) => void;
   /** Replaces the headline when the game ended for a reason outside the rules engine. */
   outcome?: string;
+  /** Something to answer, shown right under the board on phones. */
+  prompt?: ReactNode;
   /** Extra controls below the powers. */
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, onAction, outcome, children }: Props) {
+export function GameScreen({ state, viewer, onAction, outcome, prompt, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -198,6 +200,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
         </div>
 
         <div className="space-y-5 wide:col-start-2">
+        <div aria-live="polite" className="empty:hidden">{prompt}</div>
         {canAct && <ActionPanel
           state={state}
           selected={selected}

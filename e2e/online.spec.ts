@@ -194,3 +194,23 @@ test("creating too many games explains when to try again", async ({ browser }) =
   await expect(page.getByText(/Too many new games from your network. Try again in \d+ minutes?/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Create a share link" })).toBeEnabled();
 });
+
+test("a draw offer can be declined, then accepted", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  const agreeTo = async (player: Board, name: string) => {
+    player.page.once("dialog", (dialog) => dialog.accept());
+    await player.press(name);
+  };
+  await agreeTo(white, "Offer draw");
+  await expect(white.page.getByRole("button", { name: "Draw offered" })).toBeDisabled();
+  await expect(black.page.getByText("Your opponent offers a draw")).toBeVisible();
+  await black.press("Decline");
+  await expect(white.page.getByRole("button", { name: "Draw declined" })).toBeDisabled();
+  await white.play("e2e4");
+  await agreeTo(white, "Offer draw");
+  await agreeTo(black, "Accept draw");
+  for (const player of [white, black]) {
+    await expect(player.headline()).toHaveText("Draw by agreement");
+    await expect(player.page.getByRole("button", { name: "Rematch with colors swapped" })).toBeVisible();
+  }
+});
