@@ -31,7 +31,7 @@ A turn is one action. Follow-ups are fields on that action, so a turn never sits
 
 State must track: board, turn, drafts, dead pieces per side, the piece captured on the last turn, castling rights, last move, the log of every action, pending choice, position history and the 50-move count.
 
-Attack detection is separate from move generation. Bastion and Pastor have moves that cannot capture, while Zealot and Outrider can attack tiles in unusual ways.
+Attack detection is separate from move generation. Bastion, Pastor and Outrider have moves that cannot capture, while Zealot can attack tiles around a corner.
 
 Blast radius counts as an attack on the enemy king: 1 tile around a Reaper, 2 around a Regent. It ignores blockers. It does not count when that blast would also destroy the attacker's own king. Flipped rooks survive every blast.
 
@@ -59,6 +59,7 @@ Players can draw arrows and mark tiles (`src/components/useMarks.ts`), by right 
 - Vercel sockets close at the function time limit and players may be on different instances, so clients must reconnect and reload state from Redis.
 - Clients poll `/api/rooms/[id]` instead of holding a socket. Polling slows down in quiet games and stops in hidden tabs, to stay within free plan limits.
 - `src/server/room.ts` holds the room rules and is pure. `viewFor` is the only thing sent to clients.
+- A game's code is its id in the link: 6 characters, set in `src/gameCode.ts`. Games made before this have longer ids, which must keep working.
 - Each save checks the version it read, so two requests at once cannot overwrite each other.
 - A player's seat is a secret token in their browser's local storage. Only its hash is stored.
 - `src/server/limit.ts` caps new games per network per hour. Players at joeis.here come through a Cloudflare Worker, so it must send `x-player-address` (from `cf-connecting-ip`) and `x-proxy-secret` (matching `PROXY_SECRET` in Vercel). Without them they all share one limit. Upstash bills each call inside a Lua script as its own command, so keep commands per request low.
