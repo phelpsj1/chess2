@@ -1,3 +1,5 @@
+import { ChessTwo } from "@/components/ChessTwo";
+
 export default function Page() {
-  return <main>Chess Two</main>;
+  return <ChessTwo />;
 }

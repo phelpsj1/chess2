@@ -69,7 +69,7 @@ const REAPER_RADIUS = 1;
 const reaper: Variant = {
   ...basic,
   name: "Reaper",
-  text: "May sacrifice itself to destroy every piece within 1 tile, yours included.",
+  text: "May sacrifice itself to destroy every piece within 1 tile, yours included. An enemy king in range is in check.",
   blastRadius: REAPER_RADIUS,
   actions: (state, from) => [...basic.actions(state, from), blastAction(from)],
   resolve(draft, action) {

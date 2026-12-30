@@ -1,0 +1,367 @@
+import { type CSSProperties, useMemo, useState } from "react";
+import { Chessboard, type PositionDataType } from "react-chessboard";
+import {
+  type Action, applyAction, blastArea, blastGivesCheck, checkers, type Color, fromName,
+  type GameState, getResult, legalActions, type Result, type Square, toName, variantOf,
+} from "@/game";
+import { ArmyList } from "./DraftScreen";
+import { COLOR_NAME, PIECE_NAME } from "./labels";
+import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
+
+/** Where a piece is dropped to play a move. For an Outrider's double jump, the second tile. */
+const landing = (action: Action): Square | null =>
+  action.type === "move" ? (action.then ?? action.to) : null;
+
+/** Tiles an action touched, for showing the last turn. */
+function touched(action: Action | null): Square[] {
+  if (!action) return [];
+  if (action.type === "move") return [action.from, action.then ?? action.to];
+  if (action.type === "swapSacrifice") return [action.from, action.to];
+  if (action.type === "revive") return action.bishops;
+  if (action.type === "chooseReviveTile") return [action.tile];
+  return [action.from];
+}
+
+const fill = (color: string): string => `linear-gradient(${color}, ${color})`;
+const LAST = fill("rgb(214 178 54 / 0.35)");
+const SELECTED = fill("rgb(214 178 54 / 0.7)");
+const DANGER = fill("rgb(200 48 48 / 0.45)");
+const PICKABLE = fill("rgb(20 130 110 / 0.55)");
+const MOVE_DOT = "radial-gradient(circle, rgb(16 60 52 / 0.55) 21%, transparent 23%)";
+const CAPTURE_RING = "radial-gradient(circle, transparent 60%, rgb(16 60 52 / 0.6) 62%)";
+
+export function GameScreen({ initial, onNewGame }: { initial: GameState; onNewGame: () => void }) {
+  const [state, setState] = useState(initial);
+  const [selected, setSelected] = useState<Square | null>(null);
+  const [swapping, setSwapping] = useState(false);
+  /** Moves that share a landing tile, waiting for the player to pick one. */
+  const [choices, setChoices] = useState<Action[]>([]);
+  /** A special action waiting for confirmation. */
+  const [unconfirmed, setUnconfirmed] = useState<Action | null>(null);
+
+  const actions = useMemo(() => legalActions(state), [state]);
+  const result = useMemo(() => getResult(state), [state]);
+  const checking = useMemo(
+    () => (state.pending ? [] : checkers(state, state.turn)),
+    [state],
+  );
+
+  function select(square: Square | null) {
+    setSelected(square);
+    setSwapping(false);
+    setChoices([]);
+    setUnconfirmed(null);
+  }
+
+  function play(action: Action) {
+    setState(applyAction(state, action));
+    select(null);
+  }
+
+  /** Plays the move from one tile to another, or asks which one if there are several. */
+  function tryMove(from: Square, to: Square): boolean {
+    const matches = actions.filter((a) => a.type === "move" && a.from === from && landing(a) === to);
+    if (matches.length === 1) {
+      play(matches[0]);
+      return true;
+    }
+    if (matches.length > 1) {
+      select(from);
+      setChoices(matches);
+    }
+    return false;
+  }
+
+  function clickSquare(square: Square) {
+    if (state.pending) {
+      const pick = actions.find((a) => a.type === "chooseReviveTile" && a.tile === square);
+      if (pick) play(pick);
+      return;
+    }
+    if (swapping) {
+      const swap = actions.find(
+        (a) => a.type === "swapSacrifice" && a.from === selected && a.to === square,
+      );
+      if (swap) return play(swap);
+    } else if (selected !== null && landingTiles.has(square)) {
+      tryMove(selected, square);
+      return;
+    }
+    const own = state.board[square]?.color === state.turn && result.status === "playing";
+    select(own && square !== selected ? square : null);
+  }
+
+  const landingTiles = new Set(
+    selected === null || swapping
+      ? []
+      : actions.flatMap((a) => (a.type === "move" && a.from === selected ? [landing(a)!] : [])),
+  );
+  const specials = actions.filter((a) =>
+    a.type === "revive"
+      ? selected !== null && a.bishops.includes(selected)
+      : (a.type === "flip" || a.type === "blast") && a.from === selected,
+  );
+  const swaps = actions.flatMap((a) =>
+    a.type === "swapSacrifice" && a.from === selected ? [a.to] : [],
+  );
+
+  // Highlights, listed with the topmost first on each tile
+  const layers: Record<string, string[]> = {};
+  const paint = (squares: Iterable<Square>, layer: string) => {
+    for (const square of squares) (layers[toName(square)] ??= []).push(layer);
+  };
+  if (!unconfirmed) {
+    for (const square of landingTiles) paint([square], state.board[square] ? CAPTURE_RING : MOVE_DOT);
+  }
+  if (state.pending) paint(state.pending.tiles, PICKABLE);
+  if (swapping) paint(swaps, PICKABLE);
+  if (unconfirmed?.type === "revive") paint(unconfirmed.bishops, PICKABLE);
+  if (selected !== null) paint([selected], SELECTED);
+  if (unconfirmed?.type === "blast") {
+    paint(blastArea(unconfirmed.from, radiusOf(state, unconfirmed.from)!), DANGER);
+  }
+  const danger = new Set(checking);
+  for (const from of checking) {
+    const radius = radiusOf(state, from);
+    if (radius && blastGivesCheck(state, from, radius)) {
+      blastArea(from, radius).forEach((square) => danger.add(square));
+    }
+  }
+  paint(danger, DANGER);
+  if (checking.length) {
+    paint([state.board.findIndex((p) => p?.type === "k" && p.color === state.turn)], DANGER);
+  }
+  paint(touched(state.lastMove), LAST);
+  const squareStyles: Record<string, CSSProperties> = Object.fromEntries(
+    Object.entries(layers).map(([name, images]) => [name, { backgroundImage: images.join(", ") }]),
+  );
+
+  const position: PositionDataType = {};
+  state.board.forEach((piece, square) => {
+    if (piece) position[toName(square)] = { pieceType: boardCode(piece) };
+  });
+
+  const blastCheck = checking.some((from) => {
+    const radius = radiusOf(state, from);
+    return radius && blastGivesCheck(state, from, radius);
+  });
+
+  return (
+    <main className="mx-auto grid max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:py-8">
+      <div className="mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0">
+        <DeadPieces state={state} color="b" />
+        <div data-testid="board" className="my-2">
+          <Chessboard
+            options={{
+              id: "game",
+              position,
+              pieces: boardPieces,
+              squareStyles,
+              lightSquareStyle: { backgroundColor: "#e6ebe4" },
+              darkSquareStyle: { backgroundColor: "#7f9c8f" },
+              darkSquareNotationStyle: { color: "#e6ebe4" },
+              lightSquareNotationStyle: { color: "#5b786b" },
+              allowDrawingArrows: false,
+              canDragPiece: ({ square }) =>
+                square !== null && result.status === "playing" && !state.pending &&
+                state.board[fromName(square)]?.color === state.turn,
+              onPieceDrag: ({ square }) => square && select(fromName(square)),
+              onPieceDrop: ({ sourceSquare, targetSquare }) =>
+                targetSquare !== null && tryMove(fromName(sourceSquare), fromName(targetSquare)),
+              onSquareClick: ({ square }) => clickSquare(fromName(square)),
+            }}
+          />
+        </div>
+        <DeadPieces state={state} color="w" />
+      </div>
+
+      <aside className="space-y-5">
+        <div aria-live="polite">
+          <h1 className="text-2xl font-semibold tracking-tight">{headline(state, result)}</h1>
+          <p className="mt-1 min-h-6 text-muted">
+            {result.status === "playing" && checking.length > 0 &&
+              (blastCheck
+                ? "Check. The king is inside the marked blast radius."
+                : "Check.")}
+          </p>
+        </div>
+
+        <ActionPanel
+          state={state}
+          selected={selected}
+          swapping={swapping}
+          choices={choices}
+          unconfirmed={unconfirmed}
+          specials={specials}
+          canSwap={swaps.length > 0}
+          onPlay={play}
+          onAsk={setUnconfirmed}
+          onSwap={() => setSwapping(true)}
+          onCancel={() => select(selected)}
+        />
+
+        {(["w", "b"] as const).map((color) => (
+          <details key={color} className="border-t border-line pt-3">
+            <summary className="cursor-pointer font-medium">{COLOR_NAME[color]}&rsquo;s powers</summary>
+            <div className="mt-3"><ArmyList color={color} draft={state.drafts[color]} /></div>
+          </details>
+        ))}
+
+        <button
+          className="btn"
+          onClick={() => {
+            if (result.status !== "playing" || confirm("Leave this game and draft again?")) onNewGame();
+          }}
+        >
+          New game
+        </button>
+      </aside>
+    </main>
+  );
+}
+
+function radiusOf(state: GameState, square: Square): number | undefined {
+  return variantOf(state, state.board[square]!).blastRadius;
+}
+
+function headline(state: GameState, result: Result): string {
+  if (state.pending) {
+    return `${COLOR_NAME[state.turn]}, choose where ${COLOR_NAME[state.pending.color]}’s queen returns`;
+  }
+  switch (result.status) {
+    case "checkmate": return `Checkmate. ${COLOR_NAME[result.winner]} wins`;
+    case "stalemate": return "Draw by stalemate";
+    case "threefold": return "Draw by repetition";
+    case "fiftyMove": return "Draw by the 50-move rule";
+    case "playing": return `${COLOR_NAME[state.turn]} to move`;
+  }
+}
+
+function choiceLabel(action: Action): string {
+  if (action.type !== "move") return "";
+  if (action.promotion) return `Promote to ${PIECE_NAME[action.promotion]}`;
+  return action.returnHome
+    ? `Capture and return to ${toName(action.from)}`
+    : `Capture and stay on ${toName(action.to)}`;
+}
+
+/** Button text and warning for a special action. */
+function describe(state: GameState, action: Action): { label: string; warning: string } {
+  switch (action.type) {
+    case "flip":
+      return {
+        label: "Flip rook",
+        warning: "This is permanent. The rook can never move, attack or be taken again.",
+      };
+    case "blast":
+      return {
+        label: `Blast ${toName(action.from)}`,
+        warning: "Destroys this piece and everything on the marked tiles, except flipped rooks.",
+      };
+    case "revive": {
+      const piece = PIECE_NAME[state.lastCapture!.type];
+      const tiles = action.bishops.map(toName);
+      return tiles.length === 2
+        ? {
+            label: `Revive ${piece} (${tiles.join(" and ")})`,
+            warning: `Sacrifices the bishops on ${tiles.join(" and ")}. Your opponent picks the queen's tile.`,
+          }
+        : { label: `Revive ${piece}`, warning: `Sacrifices the bishop on ${tiles[0]}.` };
+    }
+    default:
+      return { label: "", warning: "" };
+  }
+}
+
+function ActionPanel(props: {
+  state: GameState;
+  selected: Square | null;
+  swapping: boolean;
+  choices: Action[];
+  unconfirmed: Action | null;
+  specials: Action[];
+  canSwap: boolean;
+  onPlay: (action: Action) => void;
+  onAsk: (action: Action) => void;
+  onSwap: () => void;
+  onCancel: () => void;
+}) {
+  const { state, selected, choices, unconfirmed, specials, onPlay, onCancel } = props;
+  if (state.pending) return <p>Click one of the two marked tiles. Then take your turn.</p>;
+
+  const cancel = <button className="btn" onClick={onCancel}>Cancel</button>;
+  if (choices.length > 0) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {choices.map((action) => (
+          <button key={choiceLabel(action)} className="btn-primary" onClick={() => onPlay(action)}>
+            {choiceLabel(action)}
+          </button>
+        ))}
+        {cancel}
+      </div>
+    );
+  }
+  if (unconfirmed) {
+    const { label, warning } = describe(state, unconfirmed);
+    return (
+      <div>
+        <p>{warning}</p>
+        <div className="mt-3 flex gap-2">
+          <button className="btn-primary" onClick={() => onPlay(unconfirmed)}>{label}</button>
+          {cancel}
+        </div>
+      </div>
+    );
+  }
+  if (props.swapping) {
+    return (
+      <div>
+        <p>Click one of your marked pieces to sacrifice it and move the queen there.</p>
+        <div className="mt-3">{cancel}</div>
+      </div>
+    );
+  }
+
+  const piece = selected === null ? null : state.board[selected];
+  if (!piece) return null;
+  const { name, text } = variantOf(state, piece);
+  return (
+    <div>
+      <div className="flex gap-3">
+        <PieceIcon color={piece.color} type={piece.type} />
+        <div>
+          <div className="font-semibold">{name}</div>
+          <p className="text-sm text-muted">{text}</p>
+        </div>
+      </div>
+      {(specials.length > 0 || props.canSwap) && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {specials.map((action) => {
+            const { label } = describe(state, action);
+            return (
+              <button key={label} className="btn" onClick={() => props.onAsk(action)}>{label}</button>
+            );
+          })}
+          {props.canSwap && (
+            <button className="btn" onClick={props.onSwap}>Sacrifice a piece to move there</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DeadPieces({ state, color }: { state: GameState; color: Color }) {
+  const order = "qrbnp";
+  const dead = [...state.dead[color]].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return (
+    <div className="flex h-7 items-center text-sm text-muted">
+      <span className="mr-2">{COLOR_NAME[color]}&rsquo;s dead:</span>
+      {dead.length === 0 && "none"}
+      {dead.map((type, index) => (
+        <PieceIcon key={index} color={color} type={type} className="-mr-1.5 size-6" />
+      ))}
+    </div>
+  );
+}
