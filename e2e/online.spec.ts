@@ -87,6 +87,23 @@ test("reloading keeps your seat and the position", async ({ browser }) => {
   await expect(white.headline()).toHaveText("Your turn");
 });
 
+test("looking back is private and stays put when the opponent moves", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  await white.play("e2e4");
+  await expect(black.headline()).toHaveText("Your turn");
+  await white.press("Go to the start");
+  await black.expectPiece("e4", "wP");
+  await black.play("a7a6");
+  await expect(white.headline()).toHaveText("Your turn");
+  await white.expectPiece("e2", "wP");
+  await white.press("Back to the game");
+  await white.expectPiece("a6", "bP");
+  await white.play("d2d4");
+  // The list survives a reload.
+  await black.page.reload();
+  await expect(black.page.getByTestId("moves").getByRole("button")).toHaveText(["e4", "a6", "d4"]);
+});
+
 test("a dropped connection recovers without losing the move", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   await black.page.context().setOffline(true);

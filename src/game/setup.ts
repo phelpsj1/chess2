@@ -38,6 +38,7 @@ export function fromFen(fen: string, drafts: Partial<Record<Color, Partial<Draft
     enPassant: target === null ? null : { target, pawn: target + (turn === "w" ? -8 : 8) },
     lastMove: null,
     pending: null,
+    log: [],
     history: [],
     halfmoves: Number(halfmoves ?? 0),
   };
