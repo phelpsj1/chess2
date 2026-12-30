@@ -83,6 +83,12 @@ function bouncePath(state: GameState, from: Square, [df, dr]: Direction): Square
   return ray(state, edge, hitsSide ? [-df, dr] : [df, -dr]);
 }
 
+/** The side tile a bishop bounced off on its way, or null if it went there directly. For showing the move. */
+export function bounceTile(state: GameState, from: Square, to: Square): Square | null {
+  const direction = DIAGONAL.find((d) => bouncePath(state, from, d).includes(to));
+  return direction ? ray(state, from, direction).at(-1)! : null;
+}
+
 /** After a bounce it must travel as far as it can, so each path has one end tile. */
 function bounceMoves(state: GameState, from: Square): Action[] {
   const { color } = state.board[from]!;
