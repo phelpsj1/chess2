@@ -89,6 +89,7 @@ How to read this file:
 - **Promotion:** To your drafted variant of queen, rook, bishop or knight.
 - **Draft:** Both players pick in secret, then picks are revealed together. Both may pick the same variants.
 - **Draws:** Threefold repetition and the 50-move rule apply. Any flip, sacrifice or revive resets the 50-move count. Both draws are automatic. There is no automatic draw for having too few pieces to mate.
+- **Draw offers:** Either player may offer a draw at any time, and the game is drawn if the opponent accepts. An offer stands until the opponent declines it or plays a move. A player who has offered must play a move before offering again.
 - **Repetition:** Positions match only if the board, turn, castling rights, en passant, flipped rooks, unmoved pawns, dead pieces and any available revive all match.
 
 ## Watch in playtesting
