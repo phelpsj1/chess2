@@ -34,7 +34,15 @@ test("a Reaper's blast plays a cut scene, then shows the board @phone", async ({
   await blast(board);
   await expect(scene(page)).toBeVisible();
   await expect(scene(page)).toContainText("White’s Reaper");
-  await expect(scene(page).locator(".cut-victim")).toHaveCount(2);
+  // Drawn in ink: some of the picture is dark, some is paper
+  await expect.poll(() => scene(page).locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const small = Object.assign(document.createElement("canvas"), { width: 40, height: 30 });
+    const pen = small.getContext("2d")!;
+    pen.drawImage(canvas, 0, 0, 40, 30);
+    const { data } = pen.getImageData(0, 0, 40, 30);
+    const bright = Array.from({ length: 1200 }, (_, i) => data[i * 4]);
+    return bright.some((v) => v < 60) && bright.some((v) => v > 200);
+  }).catch(() => false)).toBe(true);
   await expect(scene(page)).toHaveCount(0);
   await board.expectEmpty("b6", "b7", "c7");
   await board.play("h7h6");
@@ -72,6 +80,20 @@ test("the cut scene keeps the keyboard, then gives it back", async ({ page }) =>
   await expect(skip).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(skip).toBeFocused();
+});
+
+test("without WebGL the blast simply plays on the board", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind.startsWith("webgl") ? null : Reflect.apply(real, this, [kind, ...rest]);
+    } as typeof real;
+  });
+  const board = await startLocal(page, REAPERS);
+  await board.play(...TO_B6);
+  await blast(board);
+  await expect(scene(page)).toHaveCount(0, { timeout: 1_000 });
+  await board.expectEmpty("b6", "b7");
 });
 
 test("there is no cut scene when the device asks for reduced motion", async ({ page }) => {
@@ -127,7 +149,7 @@ async function startOnline(browser: Browser, moves = TO_B6, blackArmy = REAPERS)
   return boards;
 }
 
-test("both players and a watcher see the cut scene end together", async ({ browser }) => {
+test("both players and a watcher see the cut scene end together @timing", async ({ browser }) => {
   const { white, black, watcher } = await startOnline(browser);
   const pages = [white.page, black.page, watcher.page];
   await Promise.all(pages.map(recordScenes));
@@ -137,13 +159,13 @@ test("both players and a watcher see the cut scene end together", async ({ brows
   expect(Math.max(...ends) - Math.min(...ends)).toBeLessThan(400);
 });
 
-test("a screen that hears of the blast late joins the cut scene partway", async ({ browser }) => {
+test("a screen that hears of the blast late joins the cut scene partway @timing", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   const pages = [white.page, black.page];
   await Promise.all(pages.map(recordScenes));
   await black.page.context().setOffline(true);
   await blast(white);
-  await black.page.waitForTimeout(700);
+  await black.page.waitForTimeout(300);
   await black.page.context().setOffline(false);
   await Promise.all(pages.map((page) => expect.poll(async () => (await scenes(page)).ended.length).toBe(1)));
   const [first, late] = await Promise.all(pages.map(scenes));
@@ -160,7 +182,7 @@ test("a newer move ends the cut scene, so it never holds up the game", async ({ 
   await expect(scene(white.page)).toHaveCount(0, { timeout: 300 });
 });
 
-test("a screen that hears of the blast too late to join plays all of it", async ({ browser }) => {
+test("a screen that hears of the blast too late to join plays all of it @timing", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   await recordScenes(black.page);
   await black.page.context().setOffline(true);
@@ -169,7 +191,7 @@ test("a screen that hears of the blast too late to join plays all of it", async 
   await black.page.context().setOffline(false);
   await expect.poll(async () => (await scenes(black.page)).ended.length, { timeout: 10_000 }).toBe(1);
   const { started, ended } = await scenes(black.page);
-  expect(ended[0] - started[0]).toBeGreaterThan(2_300);
+  expect(ended[0] - started[0]).toBeGreaterThan(3_400);
 });
 
 test("a press skips the cut scene while drawing, and draws nothing", async ({ browser }) => {
@@ -231,6 +253,7 @@ for (const [who, you] of [["the computer", "b"], ["the player", "w"]] as const) 
     await expect(board.headline()).toHaveText("Checkmate. White wins");
     if (you === "w") await board.press("Blast f7");
     await expect(scene(page)).toBeVisible();
+    await expect(scene(page)).toHaveCount(0);
     await expect(board.popup(you === "w" ? "You won!" : "You lost")).toBeVisible();
     await board.expectEmpty("e8");
   });

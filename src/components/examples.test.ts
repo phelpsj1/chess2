@@ -32,6 +32,14 @@ describe("example diagrams", () => {
     });
   });
 
+  it.each(ALL)("%s plays its power", (id, type) => {
+    const { plays, piece } = diagramFor(type, id);
+    expect(plays.length).toBeGreaterThan(0);
+    for (const { motion } of plays) {
+      expect([...motion.slides.map(([from]) => from), ...motion.vanish, ...motion.flips]).toContain(piece);
+    }
+  });
+
   it("marks the tiles a power adds", () => {
     const added = (type: DraftType, id: string) => {
       const { added, tiles } = diagramFor(type, id);

@@ -36,3 +36,21 @@ test("the page of all powers shows every diagram @phone", async ({ page }) => {
   await page.goto("./powers");
   await expect(page.locator("[data-testid^=diagram-]")).toHaveCount(15);
 });
+
+test("the diagram plays the power in a loop", async ({ page }) => {
+  await page.goto("./local");
+  await page.getByRole("button", { name: "See how Outrider works" }).click();
+  const loop = page.getByTestId("diagram-outrider").getByTestId("loop");
+  const knight = loop.locator("[data-part=old9]");
+  const start = (await knight.boundingBox())!;
+  await expect.poll(async () => Math.abs((await knight.boundingBox())!.x - start.x)).toBeGreaterThan(start.width);
+  await expect(loop).toHaveAttribute("data-turn", "1", { timeout: 6_000 });
+});
+
+test("with reduced motion the diagram stands still", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./local");
+  await page.getByRole("button", { name: "See how Reaper works" }).click();
+  await expect(page.getByTestId("diagram-reaper")).toContainText("→");
+  await expect(page.getByTestId("loop")).toHaveCount(0);
+});
