@@ -30,7 +30,7 @@ A turn is one action. Follow-ups are fields on that action, so a turn never sits
 
 State must track: board, turn, drafts, dead pieces per side, the piece captured on the last turn, castling rights, last move, the log of every action, pending choice, position history and the 50-move count.
 
-Attack detection is separate from move generation. Bastion and Pastor have moves that cannot capture, while Zealot and Outrider can attack tiles in unusual ways.
+Attack detection is separate from move generation. Bastion, Pastor and Outrider have moves that cannot capture, while Zealot can attack tiles around a corner.
 
 Blast radius counts as an attack on the enemy king: 1 tile around a Reaper, 2 around a Regent. It ignores blockers. It does not count when that blast would also destroy the attacker's own king. Flipped rooks survive every blast.
 
