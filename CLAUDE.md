@@ -60,3 +60,5 @@ The move list and arrows replay `log` in the browser (`src/components/moveRecord
 - A player's seat is a secret token in their browser's local storage. Only its hash is stored.
 - `src/server/limit.ts` caps new games per network per hour. Players at joeis.here come through a Cloudflare Worker, so it must send `x-player-address` (from `cf-connecting-ip`) and `x-proxy-secret` (matching `PROXY_SECRET` in Vercel). Without them they all share one limit. Upstash bills each call inside a Lua script as its own command, so keep commands per request low.
 - Redis is Upstash, read from `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without them, local runs use memory and Vercel answers 503.
+- `cloudflare/worker.js` is the Worker in front of joeis.here/chess2. It limits requests per network, so check its limits in `cloudflare/wrangler.jsonc` when changing how often clients poll or adding a route. Merging does not deploy it. `README.md` has the rest of the Cloudflare setup.
+- The live Vercel address redirects to joeis.here/chess2 unless a request carries `x-proxy-secret` (`next.config.ts`). Test the live site at joeis.here.
