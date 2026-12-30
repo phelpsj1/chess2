@@ -63,6 +63,8 @@ export interface GameState {
   lastMove: Action | null;
   /** A queen waiting for the player to move to choose her tile. */
   pending: { type: "reviveTile"; color: Color; tiles: Square[] } | null;
+  /** Every action so far, for looking back. Missing in online games begun before it was kept. */
+  log?: Action[];
   /** One key per position reached, used for threefold repetition. */
   history: string[];
   /** Turns by either side since the last pawn move, capture or special action. */

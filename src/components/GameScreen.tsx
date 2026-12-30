@@ -6,6 +6,8 @@ import {
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
 import { COLOR_NAME, PIECE_NAME } from "./labels";
+import { MoveHistory } from "./MoveHistory";
+import { moveRecord } from "./moveRecord";
 import { useStartAtTop } from "./useStartAtTop";
 import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
 
@@ -51,10 +53,19 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   /** A special action waiting for confirmation. */
   const [unconfirmed, setUnconfirmed] = useState<Action | null>(null);
 
+  /** The number of turns played in the earlier position on the board. Null follows the game. */
+  const [lookingAt, setLookingAt] = useState<number | null>(null);
+
+  const record = useMemo(() => moveRecord(state), [state]);
+  const turnCount = record?.turns.length ?? 0;
+  const past = record !== null && lookingAt !== null && lookingAt < turnCount;
+  /** The position on the board: the game as it stands, or an earlier one. */
+  const shown = !past ? state : lookingAt === 0 ? record.start : record.turns[lookingAt - 1].state;
+
   const actions = useMemo(() => legalActions(state), [state]);
   const result = useMemo(() => getResult(state), [state]);
   const canAct =
-    result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
+    !past && result.status === "playing" && !outcome && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
 
@@ -63,6 +74,11 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
     setSwapping(false);
     setChoices([]);
     setUnconfirmed(null);
+  }
+
+  function look(at: number) {
+    select(null);
+    setLookingAt(at < turnCount ? at : null);
   }
 
   function play(action: Action) {
@@ -121,6 +137,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   // Highlights, listed with the topmost first on each tile
   const layers: Record<string, string[]> = {};
   const paint = (squares: Iterable<Square>, layer: string) => {
+    if (past && layer !== LAST) return; // the other marks belong to the current position
     for (const square of squares) (layers[toName(square)] ??= []).push(layer);
   };
   if (!unconfirmed) {
@@ -133,20 +150,20 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
   if (unconfirmed?.type === "blast") {
     paint(blastArea(unconfirmed.from, radiusOf(state, unconfirmed.from)!), DANGER);
   }
-  paint(touched(state.lastMove), LAST);
+  paint(touched(shown.lastMove), LAST);
   const squareStyles: Record<string, CSSProperties> = Object.fromEntries(
     Object.entries(layers).map(([name, images]) => [name, { backgroundImage: images.join(", ") }]),
   );
 
   const position: PositionDataType = {};
-  state.board.forEach((piece, square) => {
-    if (piece) position[toName(square)] = { pieceType: boardCode(state, piece) };
+  shown.board.forEach((piece, square) => {
+    if (piece) position[toName(square)] = { pieceType: boardCode(shown, piece) };
   });
 
   return (
     <main className="mx-auto grid max-w-6xl gap-x-6 gap-y-2 px-4 py-2 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] wide:grid-rows-[auto_1fr] lg:gap-y-5 lg:py-8 short:grid-cols-[auto_minmax(0,1fr)] short:py-1">
       <div className="row-start-2 mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0 wide:row-span-2 wide:row-start-1 short:w-[calc(100dvh-5rem)] short:max-w-[60vw]">
-        <DeadPieces state={state} color={far} />
+        <DeadPieces state={shown} color={far} />
         <div data-testid="board" className="relative mb-4 select-none">
           <Coordinates near={near} />
           <Chessboard
@@ -170,7 +187,7 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
             }}
           />
         </div>
-        <DeadPieces state={state} color={near} />
+        <DeadPieces state={shown} color={near} />
       </div>
 
       <aside className="contents">
@@ -194,6 +211,16 @@ export function GameScreen({ state, viewer, onAction, outcome, children }: Props
           onSwap={() => setSwapping(true)}
           onCancel={() => select(selected)}
         />}
+
+        {record && (
+          <MoveHistory turns={record.turns} at={past ? lookingAt : turnCount} onGo={look} />
+        )}
+        {past && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>You’re looking at an earlier position.</p>
+            <button className="btn-primary" onClick={() => look(turnCount)}>Back to the game</button>
+          </div>
+        )}
 
         {(["w", "b"] as const).map((color) => (
           <details key={color} className="border-t border-line pt-3">
