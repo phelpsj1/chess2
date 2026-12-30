@@ -1,5 +1,5 @@
-import { ChessTwo } from "@/components/ChessTwo";
+import { Home } from "@/components/Home";
 
 export default function Page() {
-  return <ChessTwo />;
+  return <Home />;
 }

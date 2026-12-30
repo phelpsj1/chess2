@@ -3,7 +3,11 @@ import { type Color, type Draft, draftOptions, type DraftType, getVariant } from
 import { COLOR_NAME, DRAFT_ORDER, draftedVariant, PIECE_NAME } from "./labels";
 import { PieceIcon } from "./PieceIcon";
 
-export function DraftPicker({ color, onDone }: { color: Color; onDone: (draft: Draft) => void }) {
+export function DraftPicker({ color, busy = false, onDone }: {
+  color: Color;
+  busy?: boolean;
+  onDone: (draft: Draft) => void;
+}) {
   const [picks, setPicks] = useState<Partial<Draft>>({});
   const left = DRAFT_ORDER.filter((type) => !picks[type]).length;
 
@@ -27,7 +31,7 @@ export function DraftPicker({ color, onDone }: { color: Color; onDone: (draft: D
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-page">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <span className="text-muted">{left ? `${left} left to pick` : "All picked"}</span>
-          <button className="btn-primary" disabled={left > 0} onClick={() => onDone(picks as Draft)}>
+          <button className="btn-primary" disabled={left > 0 || busy} onClick={() => onDone(picks as Draft)}>
             Lock in picks
           </button>
         </div>

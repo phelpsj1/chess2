@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import type { Color, Draft } from "@/game";
+import { move } from "@/game/testing/play";
+import { handle, newRoom, type Room, type RoomRequest, viewFor } from "./room";
+import { memoryStore } from "./store";
+
+const WHITE: Draft = { p: "lancer", r: "bastion", n: "ambusher", b: "zealot", q: "regent" };
+const BLACK: Draft = { p: "lancer", r: "stonewall", n: "reaper", b: "saint", q: "trickster" };
+
+const joined = () => handle(newRoom("w", "white"), 1, "black", { type: "join" });
+const started = () => {
+  const half = handle(joined(), 2, "white", { type: "draft", picks: WHITE });
+  return handle(half, 3, "black", { type: "draft", picks: BLACK });
+};
+const act = (room: Room, seat: string, from: string, to: string) =>
+  handle(room, 1, seat, { type: "action", action: move(from, to), version: 1 });
+const mated = () =>
+  [["white", "f2", "f3"], ["black", "e7", "e6"], ["white", "g2", "g4"], ["black", "d8", "h4"]].reduce(
+    (room, [seat, from, to]) => act(room, seat, from, to),
+    started(),
+  );
+
+describe("seats", () => {
+  it("gives the free color to the second player and refuses a third", () => {
+    const room = handle(newRoom("b", "one"), 1, "two", { type: "join" });
+    expect(room.seats).toEqual({ w: "two", b: "one" });
+    expect(() => handle(room, 2, "three", { type: "join" })).toThrow("already has two players");
+  });
+
+  it("changes nothing when a player joins again", () => {
+    const room = joined();
+    expect(handle(room, 2, "white", { type: "join" })).toBe(room);
+  });
+
+  it("refuses everything from strangers", () => {
+    const requests: RoomRequest[] = [
+      { type: "draft", picks: WHITE }, { type: "resign" }, { type: "rematch" },
+      { type: "action", action: move("e2", "e4"), version: 1 },
+    ];
+    for (const request of requests) {
+      expect(() => handle(started(), 1, "stranger", request)).toThrow("not a player");
+    }
+  });
+});
+
+describe("draft", () => {
+  it("never shows one player's picks before both are locked in", () => {
+    const room = handle(joined(), 2, "white", { type: "draft", picks: WHITE });
+    for (const seat of ["black", "white", "stranger", null]) {
+      const view = viewFor(room, 3, seat);
+      expect(view.locked).toEqual({ w: true, b: false });
+      for (const id of Object.values(WHITE)) expect(JSON.stringify(view)).not.toContain(id);
+    }
+  });
+
+  it("never shows seat hashes", () => {
+    const text = JSON.stringify(viewFor(started(), 4, "white"));
+    expect(text).not.toContain("black");
+    expect(text).not.toContain("white");
+  });
+
+  it("starts the game once both are in, with each side's own picks", () => {
+    expect(started().state?.drafts).toEqual({ w: WHITE, b: BLACK });
+  });
+
+  it("cannot be changed after locking in", () => {
+    const room = handle(joined(), 2, "white", { type: "draft", picks: WHITE });
+    expect(() => handle(room, 3, "white", { type: "draft", picks: BLACK })).toThrow("already locked");
+  });
+
+  it.each([
+    ["the test-only basic variant", { ...WHITE, p: "basic" }],
+    ["an inherited property name", { ...WHITE, p: "constructor" }],
+    ["a missing pick", { p: "lancer" }],
+    ["nothing", null],
+  ])("refuses %s", (_name, picks) => {
+    const request = { type: "draft", picks } as RoomRequest;
+    expect(() => handle(joined(), 2, "white", request)).toThrow("Invalid draft");
+  });
+});
+
+describe("actions", () => {
+  it("plays legal actions in turn", () => {
+    const room = act(act(started(), "white", "e2", "e5"), "black", "a7", "a6");
+    expect(room.state?.turn).toBe("w");
+  });
+
+  it("refuses the wrong player, illegal actions and stale versions", () => {
+    expect(() => act(started(), "black", "e7", "e6")).toThrow("not your turn");
+    expect(() => act(started(), "white", "e2", "e6")).toThrow("not a legal action");
+    const stale: RoomRequest = { type: "action", action: move("e2", "e4"), version: 4 };
+    expect(() => handle(started(), 5, "white", stale)).toThrow("moved on");
+  });
+
+  it("refuses actions with made-up fields", () => {
+    const action = { ...move("e2", "e4"), promotion: "q" } as never;
+    const request: RoomRequest = { type: "action", action, version: 1 };
+    expect(() => handle(started(), 1, "white", request)).toThrow("not a legal action");
+  });
+
+  it("refuses actions before the draft is done", () => {
+    expect(() => act(joined(), "white", "e2", "e4")).toThrow("no game");
+  });
+});
+
+describe("ending", () => {
+  it("lets either player resign at any time, which stops play", () => {
+    const room = handle(started(), 1, "black", { type: "resign" });
+    expect(room.resigned).toBe("b");
+    expect(() => act(room, "white", "e2", "e4")).toThrow("no game");
+  });
+
+  it("needs both players for a rematch, then swaps colors and drafts again", () => {
+    expect(() => handle(started(), 1, "white", { type: "rematch" })).toThrow("not over");
+    const asked = handle(mated(), 1, "white", { type: "rematch" });
+    expect(asked.state).not.toBeNull();
+    const again = handle(asked, 2, "black", { type: "rematch" });
+    expect(again.seats).toEqual({ w: "black", b: "white" });
+    expect(again.state).toBeNull();
+    expect(again.picks).toEqual({ w: null, b: null });
+  });
+});
+
+describe("memory store", () => {
+  it("only saves over the version the caller read", async () => {
+    const store = memoryStore();
+    const room = newRoom("w" as Color, "one");
+    expect(await store.save("a", room, 0)).toBe(true);
+    expect(await store.save("a", room, 0)).toBe(false);
+    expect(await store.save("a", room, 1)).toBe(true);
+    expect((await store.get("a"))?.version).toBe(2);
+  });
+});

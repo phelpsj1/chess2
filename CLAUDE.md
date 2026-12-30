@@ -42,10 +42,16 @@ Pawns need a flag for "original and never moved", because rank alone does not de
 
 - Every variant needs tests for the power, its limits and its effect on check.
 - Include a `basic` variant of each piece for tests only. With all basic pieces, legal move counts must match chess.js from several positions. chess.js is a dev dependency and is never used in the game.
-- Run tests, typecheck and build before pushing.
+- `npm run e2e` plays every power and a full online game in a real browser. It needs `npm run build` first. Set `E2E_URL` to test a deployed site.
+- Run tests, typecheck, build and e2e before pushing.
 
-## Multiplayer (later phase)
+## Multiplayer
 
 - Clients send actions. The server checks each one against `legalActions` and saves the new state in Redis.
 - Hidden draft picks must never be sent to the opponent before the reveal.
 - Vercel sockets close at the function time limit and players may be on different instances, so clients must reconnect and reload state from Redis.
+- Clients poll `/api/rooms/[id]` instead of holding a socket. Polling slows down in quiet games and stops in hidden tabs, to stay within free plan limits.
+- `src/server/room.ts` holds the room rules and is pure. `viewFor` is the only thing sent to clients.
+- Each save checks the version it read, so two requests at once cannot overwrite each other.
+- A player's seat is a secret token in their browser's local storage. Only its hash is stored.
+- Redis is Upstash, read from `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without them, local runs use memory and Vercel answers 503.

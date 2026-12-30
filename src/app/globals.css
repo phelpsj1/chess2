@@ -6,6 +6,7 @@
   --color-muted: #52625a;
   --color-line: #cdd7d0;
   --color-accent: #146a59;
+  --color-danger: #a82a2a;
 }
 
 @layer base {
@@ -25,7 +26,7 @@
     @apply cursor-pointer rounded-md border px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
   }
   .btn {
-    @apply border-line bg-white hover:border-accent;
+    @apply border-line bg-white hover:border-accent disabled:opacity-40;
   }
   .btn-primary {
     @apply border-accent bg-accent text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;

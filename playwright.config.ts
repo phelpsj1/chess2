@@ -1,0 +1,18 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const PORT = 3210;
+
+// Runs against a production build: `npm run build` first.
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  timeout: 30_000,
+  use: { baseURL: process.env.E2E_URL ?? `http://localhost:${PORT}` },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", use: { ...devices["Pixel 7"] }, grep: /@phone/ },
+  ],
+  webServer: process.env.E2E_URL
+    ? undefined
+    : { command: `npx next start -p ${PORT}`, port: PORT, reuseExistingServer: false },
+});
