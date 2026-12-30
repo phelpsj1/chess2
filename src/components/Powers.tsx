@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { DRAFT_ORDER, PIECE_NAME } from "./labels";
 import { PieceIcon } from "./PieceIcon";
+import { PowerDiagram } from "./PowerDiagram";
 import { draftOptions, getVariant } from "@/game";
 
 /** Every power a player can pick, for reading before a game. */
@@ -22,12 +23,15 @@ export function Powers() {
             {draftOptions(type).map((id) => {
               const { name, text } = getVariant(type, id);
               return (
-                <li key={id} className="flex gap-3 rounded-md border border-line bg-white p-3 sm:p-4">
-                  <PieceIcon color="w" type={type} power={id} className="size-12" />
-                  <div>
-                    <h3 className="font-semibold">{name}</h3>
-                    <p className="mt-1 text-sm text-muted">{text}</p>
+                <li key={id} className="flex flex-col justify-between gap-3 rounded-md border border-line bg-white p-3 sm:p-4">
+                  <div className="flex gap-3">
+                    <PieceIcon color="w" type={type} power={id} className="size-12" />
+                    <div>
+                      <h3 className="font-semibold">{name}</h3>
+                      <p className="mt-1 text-sm text-muted">{text}</p>
+                    </div>
                   </div>
+                  <PowerDiagram color="w" type={type} power={id} />
                 </li>
               );
             })}
