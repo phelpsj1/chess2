@@ -17,6 +17,12 @@ async function setUp(page: Page, time = "2026-12-30T21:00:00Z") {
       await page.waitForTimeout(500);
       return loads;
     },
+    /** Lets a check happen and waits for its reload, which takes longer on a deployed site. */
+    expectReload: async () => {
+      const before = loads;
+      await page.clock.runFor(11_000);
+      await expect.poll(() => loads).toBe(before + 1);
+    },
   };
 }
 
@@ -25,7 +31,7 @@ test("a new version reloads the page once, and an unchanged one never does", asy
   await page.goto("./");
   expect(await site.loadsAfter(30_000)).toBe(1);
   site.deploy("next");
-  expect(await site.loadsAfter(11_000)).toBe(2);
+  await site.expectReload();
   // This page is still the old build, so it must not reload over and over.
   expect(await site.loadsAfter(30_000)).toBe(2);
 });
@@ -38,7 +44,7 @@ test("a game on one device keeps its position, and waits for a move in progress"
   site.deploy("next");
   expect(await site.loadsAfter(30_000)).toBe(1);
   await board.tap("a6");
-  expect(await site.loadsAfter(11_000)).toBe(2);
+  await site.expectReload();
   await expect(board.headline()).toHaveText("White to move");
   await board.expectPiece("e4", "wP");
   await board.expectPiece("a6", "bP");
@@ -55,7 +61,7 @@ test("a half-finished draft is not interrupted", async ({ page }) => {
   site.deploy("next");
   expect(await site.loadsAfter(30_000)).toBe(1);
   await draft(page, PLAIN);
-  expect(await site.loadsAfter(11_000)).toBe(2);
+  await site.expectReload();
   await expect(page.getByText("Pass the device to Black")).toBeVisible();
 });
 
@@ -68,7 +74,7 @@ test("an online player comes back to the same seat", async ({ page }) => {
   await draft(page, PLAIN);
   await expect(page.getByText("Waiting for your opponent")).toBeVisible();
   site.deploy("next");
-  expect(await site.loadsAfter(11_000)).toBe(2);
+  await site.expectReload();
   await expect(page.getByText("Waiting for your opponent")).toBeVisible();
 });
 
