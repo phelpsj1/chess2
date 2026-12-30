@@ -20,6 +20,8 @@ export interface GameReport {
   drafts: GameState["drafts"];
   log: GameState["log"];
   viewer: Color | "both" | null;
+  /** The opponent is the computer. */
+  computer?: boolean;
   ended?: Ended;
   /** The number of turns in the earlier position on the board, if the player was looking back. */
   lookingAt: number | null;
@@ -42,6 +44,7 @@ interface Feedback {
   /** Null if the moves were missing or did not replay under the current rules. */
   state: GameState | null;
   viewer: GameReport["viewer"];
+  computer: boolean;
   ended: Ended;
   lookingAt: number | null;
   screen: string;
@@ -100,6 +103,7 @@ export function readFeedback(body: Record<string, unknown>): () => Feedback {
     inGame: body.game !== null,
     state: replay(game),
     viewer: isColor(viewer) || viewer === "both" ? viewer : null,
+    computer: game.computer === true,
     ended: isColor(ended) || ended === "draw" ? ended : null,
     lookingAt: wholeNumber(game.lookingAt),
     screen: width && height ? `${width} × ${height}${screen.touch === true ? ", touch" : ""}` : "unknown",
@@ -128,14 +132,14 @@ function diagram({ board }: GameState): string {
   return [...rows, "", "   a b c d e f g h"].join("\n");
 }
 
-function gameSections(state: GameState, { viewer, ended, lookingAt }: Feedback): string[] {
+function gameSections(state: GameState, { viewer, computer, ended, lookingAt }: Feedback): string[] {
   const { turns } = moveRecord(state)!;
   const dead = (color: Color) => state.dead[color].map((type) => PIECE_NAME[type]).join(", ") || "none";
   const flipped = state.board.flatMap((piece, square) => (piece?.flipped ? [toName(square)] : []));
   const count = (color: Color) => String(state.board.filter((piece) => piece?.color === color).length);
   const sender =
     viewer === "both" ? "Playing on one shared device"
-    : viewer ? `Playing ${COLOR_NAME[viewer]} online`
+    : viewer ? `Playing ${COLOR_NAME[viewer]} ${computer ? "against the computer" : "online"}`
     : "Watching an online game";
   const moves = Array.from({ length: Math.ceil(turns.length / 2) }, (_, row) => {
     const pair = turns.slice(row * 2, row * 2 + 2).map(

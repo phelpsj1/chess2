@@ -50,6 +50,12 @@ describe("ticket", () => {
     expect(body).toContain("after 0 turns");
   });
 
+  it("says when the opponent was the computer", () => {
+    const state = played();
+    const game = { drafts: state.drafts, log: state.log, viewer: "b", computer: true, lookingAt: null };
+    expect(issueFor(report(state, { game })).body).toContain("Playing Black against the computer");
+  });
+
   it("works before the first move", () => {
     expect(issueFor(report(newGame({ w: WHITE, b: BLACK }))).body).toContain("No moves yet.");
   });

@@ -63,6 +63,8 @@ interface Props {
   state: GameState;
   /** Whose pieces this screen may move. `both` is two people sharing one device. */
   viewer: Color | "both" | null;
+  /** The opponent is the computer. */
+  computer?: boolean;
   onAction: (action: Action) => void;
   /** How the players ended the game themselves, outside the rules engine. */
   ended?: Ended;
@@ -74,7 +76,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, onAction, ended, prompt, next, children }: Props) {
+export function GameScreen({ state, viewer, computer, onAction, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -338,6 +340,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, next, child
               drafts: state.drafts,
               log: state.log,
               viewer,
+              computer,
               ended,
               lookingAt: past ? lookingAt : null,
             }}

@@ -69,7 +69,7 @@ test("an online player comes back to the same seat", async ({ page }) => {
   const site = await setUp(page);
   await page.goto("./");
   await page.getByText("White", { exact: true }).click();
-  await page.getByRole("button", { name: "Create a share link" }).click();
+  await page.getByRole("button", { name: "Play a friend by link" }).click();
   await expect(page.getByText("White, draft your army")).toBeVisible();
   await draft(page, PLAIN);
   await expect(page.getByText("Waiting for your opponent")).toBeVisible();
