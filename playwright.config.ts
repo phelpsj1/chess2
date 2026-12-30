@@ -1,13 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3210;
+const url = process.env.E2E_URL ?? `http://localhost:${PORT}/chess2`;
 
 // Runs against a production build: `npm run build` first.
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   timeout: 30_000,
-  use: { baseURL: process.env.E2E_URL ?? `http://localhost:${PORT}` },
+  use: { baseURL: url.replace(/\/*$/, "/") },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "phone", use: { ...devices["Pixel 7"] }, grep: /@phone/ },

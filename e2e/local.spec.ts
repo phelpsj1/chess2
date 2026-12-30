@@ -3,7 +3,7 @@ import { army, draft, PLAIN, startLocal } from "./helpers";
 
 test.describe("draft", () => {
   test("hides White's picks from Black, then reveals both @phone", async ({ page }) => {
-    await page.goto("/local");
+    await page.goto("./local");
     await expect(page.getByRole("button", { name: "Lock in picks" })).toBeDisabled();
     await draft(page, ["Scion", "Garrison", "Outrider", "Zealot", "Regent"]);
     await expect(page.getByText("Pass the device to Black")).toBeVisible();
@@ -220,10 +220,13 @@ test.describe("queen powers", () => {
     await board.expectPiece("h2", "wQ");
     await board.expectEmpty("d1");
   });
-  test("Regent gives check with its radius and can blast @phone", async ({ page }) => {
+  test("a check is enforced but never shown @phone", async ({ page }) => {
     const board = await startLocal(page, army({ q: "Regent" }));
     await board.play("e2e4", "a7a6", "d1g4", "a6a5", "g4e6");
-    await expect(page.getByText(/inside the marked blast radius/)).toBeVisible();
+    await expect(board.headline()).toHaveText("Black to move");
+    await expect(page.getByText(/^Check/)).toHaveCount(0);
+    // DANGER in GameScreen, which now only marks a blast waiting for confirmation
+    await expect(page.locator('[data-testid="board"] [style*="200, 48, 48"]')).toHaveCount(0);
     await board.expectRefused("a5", "a4");
     await board.play("d7e6");
   });
@@ -235,6 +238,7 @@ test.describe("queen powers", () => {
     await board.play("e2e4", "a7a6", "d1g4", "a6a5");
     await board.tap("g4");
     await board.press("Blast g4");
+    await expect(page.locator('[data-testid="board"] [style*="200, 48, 48"]')).not.toHaveCount(0);
     await board.press("Blast g4");
     await board.expectEmpty("g4", "e4", "f2", "g2", "h2", "e2");
     await board.expectPiece("d2", "wP");
@@ -244,7 +248,7 @@ test.describe("queen powers", () => {
 test("nothing scrolls sideways on a phone @phone", async ({ page }) => {
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  await page.goto("/");
+  await page.goto("./");
   expect(await overflow()).toBeLessThanOrEqual(0);
   await startLocal(page);
   expect(await overflow()).toBeLessThanOrEqual(0);
