@@ -77,6 +77,16 @@ test("a player cannot move the opponent's pieces or play out of turn", async ({ 
   await white.expectRefused("d2", "d3");
 });
 
+test("a share link has a short code that also works in capitals", async ({ browser }) => {
+  const { white, link } = await startOnline(browser);
+  const code = link.split("/play/")[1];
+  expect(code).toMatch(/^[a-z2-9]{6}$/);
+  await white.page.goto(link.replace(code, code.toUpperCase()));
+  // Still White's seat, not a visitor's.
+  await white.page.getByRole("button", { name: "Start game" }).click();
+  await expect(white.headline()).toHaveText("Your turn");
+});
+
 test("reloading keeps your seat and the position", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   await white.play("e2e4");
