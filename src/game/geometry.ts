@@ -14,9 +14,9 @@ export const rankOf = (square: Square) => Math.floor(square / 8);
 export const squareAt = (file: number, rank: number): Square => rank * 8 + file;
 
 /** The square one step away, or null if that leaves the board. */
-export function step(from: Square, [df, dr]: Direction): Square | null {
-  const file = fileOf(from) + df;
-  const rank = rankOf(from) + dr;
+export function step(from: Square, direction: Direction): Square | null {
+  const file = fileOf(from) + direction[0];
+  const rank = rankOf(from) + direction[1];
   return file < 0 || file > 7 || rank < 0 || rank > 7 ? null : squareAt(file, rank);
 }
 

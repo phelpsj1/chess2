@@ -15,9 +15,6 @@ const LONGEST = 200;
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-if (isMainThread) await main();
-else await work();
-
 async function bundle(source, out) {
   await build({
     configFile: false,
@@ -99,8 +96,29 @@ function report(results, against) {
   console.log(`Score ${percent(mean)}, 95% range ${percent(mean - margin)} to ${percent(mean + margin)}`);
   console.log(`Positions per turn: new ${depth("new")}, old ${depth("old")}`);
   console.log(`Endings: ${endings}`);
+  reportPowers(results);
   console.log(mean - margin > 0.5 ? "KEEP: stronger" : mean + margin < 0.5 ? "DROP: weaker" : "UNPROVEN: no clear difference");
 }
+
+/** How each power scored in games where the opponent had picked a different one for that piece. */
+function reportPowers(results) {
+  const scores = {};
+  for (const { drafts, games } of results) {
+    const white = games.reduce((sum, game) => sum + game.whiteScore, 0) / games.length;
+    for (const type of Object.keys(drafts.w)) {
+      if (drafts.w[type] === drafts.b[type]) continue;
+      (scores[drafts.w[type]] ??= []).push(white);
+      (scores[drafts.b[type]] ??= []).push(1 - white);
+    }
+  }
+  console.log("Powers, by score when the opponent picked another one:");
+  for (const [power, all] of Object.entries(scores).sort(([, a], [, b]) => average(b) - average(a))) {
+    const margin = 1.96 * Math.sqrt(average(all.map((x) => (x - average(all)) ** 2)) / all.length);
+    console.log(`  ${power.padEnd(10)} ${(100 * average(all)).toFixed(0)}% ± ${(100 * margin).toFixed(0)} (${all.length} pairs)`);
+  }
+}
+
+const average = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 
 async function work() {
   const { temp, ms } = workerData;
@@ -129,7 +147,8 @@ async function work() {
     const status = result.status === "playing" ? "too long" : result.status;
     const score = status === "checkmate" ? Number(seats[result.winner] === "new") : 0.5;
     const depth = { new: asked.new / Math.max(1, turns.new), old: asked.old / Math.max(1, turns.old) };
-    return { score, status, depth };
+    const whiteScore = white === "new" ? score : 1 - score;
+    return { score, whiteScore, status, depth };
   }
 
   parentPort.on("message", (seed) => {
@@ -137,6 +156,9 @@ async function work() {
     const drafts = { w: engines.new.chooseDraft(random), b: engines.new.chooseDraft(random) };
     let start = newGame(drafts);
     for (let i = 0; i < OPENING_TURNS; i++) start = applyAction(start, pick(random, legalActions(start)));
-    parentPort.postMessage({ games: [play(start, "new", random), play(start, "old", random)] });
+    parentPort.postMessage({ drafts, games: [play(start, "new", random), play(start, "old", random)] });
   });
 }
+
+if (isMainThread) await main();
+else await work();
