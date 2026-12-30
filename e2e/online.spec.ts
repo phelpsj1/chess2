@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { GAMES_PER_HOUR } from "../src/server/limit";
-import { army, Board, draft, PLAIN } from "./helpers";
+import { army, Board, draft, PLAIN, recordMotion } from "./helpers";
 
 /** Two people in separate browsers. White creates the link and Black joins. */
 async function twoPlayers(browser: Browser) {
@@ -53,6 +53,23 @@ test("a full game by share link, then a rematch with colors swapped", async ({ b
   await black.press("Accept rematch");
   await expect(white.page.getByText("Black, draft your army")).toBeVisible();
   await expect(black.page.getByText("White, draft your army")).toBeVisible();
+});
+
+test("each move slides once for both players, from their own side", async ({ browser }) => {
+  const { white, black } = await startOnline(browser);
+  const [mine, theirs] = await Promise.all([white, black].map((player) => recordMotion(player.page)));
+  await white.play("e2e4");
+  await black.expectPiece("e4", "wP");
+  await expect(black.headline()).toHaveText("Your turn");
+  await black.play("a7a6");
+  await expect(white.headline()).toHaveText("Your turn"); // so White has had the server's answer to e4
+  const slides = async (motion: typeof mine) => (await motion.take()).filter((steps) => steps.includes("translate"));
+  expect(await slides(mine)).toEqual([
+    "translate(0%, 200%) > translate(0%, 0%)", "translate(0%, -100%) > translate(0%, 0%)",
+  ]);
+  expect(await slides(theirs)).toEqual([
+    "translate(0%, -200%) > translate(0%, 0%)", "translate(0%, 100%) > translate(0%, 0%)",
+  ]);
 });
 
 test("picks stay secret until both are locked in, even in network traffic", async ({ browser }) => {
