@@ -1,6 +1,6 @@
 import {
   type Action, applyAction, type Color, type Draft, draftOptions, type DraftType, type GameState,
-  getResult, legalActions, newGame,
+  finishingBlasts, getResult, legalActions, newGame,
 } from "@/game";
 
 /** Everything stored for one share link. Never send this to a client; use `viewFor`. */
@@ -110,15 +110,21 @@ export function readDraft(picks: unknown): Draft {
 const canonical = (action: unknown) =>
   JSON.stringify(Object.entries((action ?? {}) as object).sort(([a], [b]) => (a < b ? -1 : 1)));
 
-/** The engine's own copy of the requested action, or null if it is not legal. */
+/** The engine's own copy of the requested action, or null if it is not legal. Includes finishing blasts. */
 export function findLegal(state: GameState, action: unknown): Action | null {
   const wanted = canonical(action);
-  return legalActions(state).find((legal) => canonical(legal) === wanted) ?? null;
+  return [...legalActions(state), ...finishingBlasts(state)].find((legal) => canonical(legal) === wanted) ?? null;
 }
 
 const isOver = (room: Room) =>
   room.resigned !== null || drawOf(room).agreed ||
   (room.state !== null && getResult(room.state).status !== "playing");
+
+const otherColor = (color: Color): Color => (color === "w" ? "b" : "w");
+
+/** The winner may still blow up the king. */
+const canFinish = (room: Room) =>
+  room.resigned === null && !drawOf(room).agreed && room.state !== null && finishingBlasts(room.state).length > 0;
 
 /** Applies a request and returns the new room. Never changes its input. */
 export function handle(
@@ -142,11 +148,12 @@ export function handle(
       return { ...room, picks, state: w && b ? newGame({ w, b }) : null };
     }
     case "action": {
-      if (!room.state || isOver(room)) throw new Refused("There is no game in progress");
+      if (!room.state || (isOver(room) && !canFinish(room))) throw new Refused("There is no game in progress");
       // A draw offer arriving first does not make a move stale.
       const current = request.version >= (room.positionSince ?? version) && request.version <= version;
       if (!current) throw new Refused("The game has moved on");
-      if (room.state.turn !== you) throw new Refused("It is not your turn");
+      const mover = isOver(room) ? otherColor(room.state.turn) : room.state.turn;
+      if (mover !== you) throw new Refused("It is not your turn");
       const action = findLegal(room.state, request.action);
       if (!action) throw new Refused("That is not a legal action", 400);
       const draw = drawOf(room);

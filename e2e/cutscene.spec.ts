@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { applyAction, fromName, newGame } from "../src/game";
-import { army, Board, draft, startLocal } from "./helpers";
+import { army, Board, draft, PLAIN, startLocal } from "./helpers";
 
 const REAPERS = army({ n: "Reaper" });
 /** Takes a White Reaper to b6, next to three pieces, with Black making waiting moves. */
@@ -105,7 +105,7 @@ test("the computer waits for the cut scene before it answers", async ({ page }) 
   await expect(board.headline()).toHaveText("Your turn");
 });
 
-async function startOnline(browser: Browser) {
+async function startOnline(browser: Browser, moves = TO_B6, blackArmy = REAPERS) {
   const open = async () => (await browser.newContext()).newPage();
   const [white, black, watcher] = await Promise.all([open(), open(), open()]);
   await white.goto("./");
@@ -114,16 +114,16 @@ async function startOnline(browser: Browser) {
   const link = await white.getByLabel("Send this link to your opponent").inputValue();
   await black.goto(link);
   await black.getByRole("button", { name: "Join game" }).click();
-  await Promise.all([white, black].map((page) => draft(page, REAPERS)));
+  await Promise.all([draft(white, REAPERS), draft(black, blackArmy)]);
   await Promise.all([white, black].map((page) => page.getByRole("button", { name: "Start game" }).click()));
   await watcher.goto(link);
   const boards = { white: new Board(white), black: new Board(black), watcher: new Board(watcher) };
-  for (let i = 0; i < TO_B6.length; i++) {
+  for (let i = 0; i < moves.length; i++) {
     const [mover, other] = i % 2 ? [boards.black, boards.white] : [boards.white, boards.black];
-    await mover.play(TO_B6[i]);
-    await other.expectEmpty(TO_B6[i].slice(0, 2));
+    await mover.play(moves[i]);
+    await other.expectEmpty(moves[i].slice(0, 2));
   }
-  await boards.watcher.expectEmpty("a5");
+  await boards.watcher.expectEmpty(moves.at(-1)!.slice(0, 2));
   return boards;
 }
 
@@ -183,3 +183,55 @@ test("a press skips the cut scene while drawing, and draws nothing", async ({ br
   const marked = await black.tile("d5").evaluate((el) => /0\.8\)/.test(el.outerHTML));
   expect(marked).toBe(false);
 });
+
+/** White's Reaper mates from f7, guarded by the bishop. */
+const TO_MATE = ["e2e4", "a7a6", "f1c4", "a6a5", "g1f3", "a5a4", "f3e5", "h7h6", "e5f7"];
+
+test("after checkmate the winner blows up the king, then the result shows @phone", async ({ page }) => {
+  const board = await startLocal(page, REAPERS, PLAIN);
+  await board.play(...TO_MATE);
+  await expect(board.headline()).toHaveText("Checkmate. White wins");
+  await expect(page.getByText("White, finish it: blow up the king.")).toBeVisible();
+  await page.waitForTimeout(1_200); // longer than the result usually takes to show
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await board.tap("f7"); // the same as the button
+  await expect(scene(page)).toBeVisible();
+  await expect(scene(page)).toHaveCount(0);
+  await board.expectEmpty("e8", "f7");
+  await board.closeResult("White wins", "checkmate");
+  await expect(board.headline()).toHaveText("Checkmate. White wins");
+  await expect(page.getByTestId("moves").getByRole("button")).toHaveCount(TO_MATE.length);
+});
+
+test("online, the loser sees the king blown up too", async ({ browser }) => {
+  const { white, black, watcher } = await startOnline(browser, TO_MATE, PLAIN);
+  await expect(black.page.getByText("White can now blow up the king.")).toBeVisible();
+  await expect(black.page.getByRole("button", { name: "Blast f7" })).toHaveCount(0);
+  await expect(black.page.getByRole("button", { name: "Rematch with colors swapped" })).toBeVisible();
+  await white.press("Blast f7");
+  await Promise.all([white, black, watcher].map(({ page }) => expect(scene(page)).toBeVisible()));
+  await expect(white.popup("You won!")).toBeVisible();
+  await expect(black.popup("You lost")).toBeVisible();
+  await black.expectEmpty("e8");
+});
+
+for (const [who, you] of [["the computer", "b"], ["the player", "w"]] as const) {
+  test(`against the computer, ${who} can finish with the blast`, async ({ page }) => {
+    const plain = { p: "lancer", r: "bastion", n: "ambusher", b: "pastor", q: "trickster" } as const;
+    const state = TO_MATE.reduce(
+      (now, move) => applyAction(now, { type: "move", from: fromName(move.slice(0, 2)), to: fromName(move.slice(2)) }),
+      newGame({ w: { ...plain, n: "reaper" }, b: plain }),
+    );
+    await page.addInitScript(
+      (saved) => sessionStorage.setItem("chess2:computer", saved),
+      JSON.stringify({ you, drafts: state.drafts, state, resigned: false }),
+    );
+    await page.goto(`./computer/${you === "w" ? "white" : "black"}`);
+    const board = new Board(page);
+    await expect(board.headline()).toHaveText("Checkmate. White wins");
+    if (you === "w") await board.press("Blast f7");
+    await expect(scene(page)).toBeVisible();
+    await expect(board.popup(you === "w" ? "You won!" : "You lost")).toBeVisible();
+    await board.expectEmpty("e8");
+  });
+}

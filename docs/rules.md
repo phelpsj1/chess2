@@ -85,6 +85,7 @@ How to read this file:
 - **Check:** Every way of capturing by moving counts as an attack, including Zealot bounces. Blast radius counts too, as described above. Non-capturing moves, such as Outrider second jumps, do not.
 - **King safety:** No action may leave your own king in check, including blasts, sacrifices and revives.
 - **Checkmate and stalemate:** Declared only when no legal action of any kind exists, including flips, sacrifices and revives.
+- **Finishing blast:** When a Reaper or Regent helps give the checkmate, the game is won at once, but the winner may still set it off to destroy the king. This is only for show: the result does not change, and the losing side gets no more moves.
 - **Castling:** Allowed with any rook variant under normal rules, unless the rook is flipped or was revived.
 - **Promotion:** To your drafted variant of queen, rook, bishop or knight.
 - **Draft:** Both players pick in secret, then picks are revealed together. Both may pick the same variants.

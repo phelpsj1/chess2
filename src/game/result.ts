@@ -1,7 +1,10 @@
 import { isInCheck } from "./attacks";
+import { blastAction, blastGivesCheck } from "./blast";
+import { findKing } from "./board";
 import { other, toName } from "./geometry";
 import { legalActionsIgnoringDraws } from "./legal";
 import type { Action, Color, GameState } from "./types";
+import { variantOf } from "./variants";
 
 export type Result =
   | { status: "playing" }
@@ -44,12 +47,27 @@ function drawResult(state: GameState): Result | null {
 }
 
 export function getResult(state: GameState): Result {
+  // Only a finishing blast destroys a king, and the game was won before it
+  if (findKing(state, state.turn) === null) return { status: "checkmate", winner: other(state.turn) };
   if (legalActionsIgnoringDraws(state).length === 0) {
     return isInCheck(state, state.turn)
       ? { status: "checkmate", winner: other(state.turn) }
       : { status: "stalemate" };
   }
   return drawResult(state) ?? { status: "playing" };
+}
+
+/**
+ * After a checkmate that a Reaper or Regent helps give, the winner may still set it off and destroy the
+ * king. The game is already won, so this changes nothing but the board. Empty in every other position.
+ */
+export function finishingBlasts(state: GameState): Action[] {
+  if (findKing(state, state.turn) === null || getResult(state).status !== "checkmate") return [];
+  return state.board.flatMap((piece, from) => {
+    if (piece?.color !== other(state.turn)) return [];
+    const { blastRadius } = variantOf(state, piece);
+    return blastRadius && blastGivesCheck(state, from, blastRadius) ? [blastAction(from)] : [];
+  });
 }
 
 /** Every legal action. Empty once the game is over, including automatic draws. */

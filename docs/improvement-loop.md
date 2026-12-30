@@ -10,7 +10,7 @@ Each round:
 4. **Measure it.** Keep it only if it passes. Otherwise undo it and write the result below, so nobody tries it again.
 5. **Commit** it on its own, with the result in the message.
 
-Stop after 5 rounds, or after 2 in a row that did not help. Then have a fresh reviewer that has not seen the work read the whole diff, run every check, and let a person decide on the merge. Changes to the rules are always Joe's decision.
+Stop after 5 rounds, or after 2 in a row that did not help. Then have a fresh reviewer that has not seen the work read the whole diff, run every check, and only then merge. Changes to the rules are always Joe's decision.
 
 ## The arena
 

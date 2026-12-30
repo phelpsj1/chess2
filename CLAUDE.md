@@ -20,6 +20,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 
 - `legalActions(state): Action[]`
 - `applyAction(state, action): GameState`, which returns a new state and never mutates
+- `finishingBlasts(state): Action[]`, the blasts a winner may still play after a checkmate to destroy the king. `legalActions` is empty by then, and `getResult` says checkmate before and after
 - `GameState` is plain JSON so it can go straight into Redis
 
 A turn is one action. Follow-ups are fields on that action, so a turn never sits half finished:

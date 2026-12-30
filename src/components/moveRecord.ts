@@ -81,11 +81,14 @@ export function moveRecord({ drafts, log }: GameState): MoveRecord | null {
     for (const action of log) {
       const after = applyAction(state, action);
       const entry = describe(state, action, after);
-      // The opponent's choice of tile finishes the revive. It is not a turn of its own.
-      const revive = action.type === "chooseReviveTile" ? turns.pop() : undefined;
+      // Neither of these is a turn of its own: the opponent's choice of tile finishes the revive, and a
+      // blast after checkmate finishes the winner's last turn.
+      const choice = action.type === "chooseReviveTile";
+      const finish = action.type === "blast" && state.board[action.from]!.color !== state.turn;
+      const last = choice || finish ? turns.pop() : undefined;
       turns.push(
-        revive
-          ? { ...revive, text: `${revive.text} ${entry.text}`, state: after }
+        last
+          ? { ...last, text: `${last.text}${finish ? ", then" : ""} ${entry.text}`, state: after }
           : { ...entry, state: after },
       );
       state = after;
