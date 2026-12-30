@@ -9,6 +9,8 @@ npm install
 npm run dev
 ```
 
+Then open http://localhost:3000/chess2. The game is served under `/chess2`, which is set in `src/basePath.ts`.
+
 Online games work locally without any setup. They are kept in memory until the server stops.
 
 ## Test it

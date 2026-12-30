@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BASE_PATH } from "@/basePath";
 import { applyAction, type Color } from "@/game";
 import type { RoomRequest, RoomView } from "@/server/room";
 
 const tokenKey = (id: string) => `chess2:${id}`;
 
 async function call<T>(path: string, token: string | null, body?: unknown): Promise<T | null> {
-  const response = await fetch(path, {
+  const response = await fetch(BASE_PATH + path, {
     method: body === undefined ? "GET" : "POST",
     cache: "no-store",
     headers: {
