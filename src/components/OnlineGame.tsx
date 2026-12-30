@@ -9,6 +9,7 @@ import { DrawPrompt } from "./DrawPrompt";
 import { GameScreen } from "./GameScreen";
 import { useHoldRefresh } from "./hotRefresh";
 import { COLOR_NAME } from "./labels";
+import { ConfirmPopup } from "./Popup";
 import { useRoom } from "./useRoom";
 
 export function OnlineGame({ id }: { id: string }) {
@@ -44,6 +45,8 @@ type StageProps = Omit<ReturnType<typeof useRoom>, "view"> & { view: RoomView };
 function Stage({ view, busy, send }: StageProps) {
   /** The game whose reveal screen has been closed, so a rematch shows its own. */
   const [seenReveal, setSeenReveal] = useState<string | null>(null);
+  /** The step a player has been asked to confirm. */
+  const [asking, setAsking] = useState<"resign" | "offerDraw" | "acceptDraw" | null>(null);
   const { you, joined, locked, state } = view;
   const full = joined.w && joined.b;
 
@@ -89,22 +92,27 @@ function Stage({ view, busy, send }: StageProps) {
   }
 
   const over = view.resigned !== null || view.draw.agreed || getResult(state).status !== "playing";
+  const offered = you !== null && !over && view.draw.offeredBy === (you === "w" ? "b" : "w");
+  const stopAsking = () => setAsking(null);
+  // A question that no longer applies must not come back in the next game.
+  if (asking && (over || (asking === "acceptDraw" && !offered))) stopAsking();
   return (
     <GameScreen
       state={state}
       viewer={you}
       ended={view.resigned ?? (view.draw.agreed ? "draw" : null)}
       prompt={
-        you && !over && view.draw.offeredBy === (you === "w" ? "b" : "w") && (
+        offered && (
           <DrawPrompt
             text="Your opponent offers a draw. Playing a move declines it."
             busy={busy}
-            onAnswer={(accept) => {
-              if (!accept || confirm("End this game as a draw?")) send({ type: "answerDraw", accept });
-            }}
+            onAnswer={(accept) =>
+              accept ? setAsking("acceptDraw") : send({ type: "answerDraw", accept })
+            }
           />
         )
       }
+      next={you && <Rematch view={view} you={you} busy={busy} onAsk={() => send({ type: "rematch" })} />}
       onAction={(action) => send({ type: "action", action, version: view.version })}
     >
       {!you && <p className="text-muted">You’re watching this game.</p>}
@@ -113,20 +121,46 @@ function Stage({ view, busy, send }: StageProps) {
           <button
             className="btn"
             disabled={busy || view.draw.asked[you]}
-            onClick={() => confirm("Offer your opponent a draw?") && send({ type: "offerDraw" })}
+            onClick={() => setAsking("offerDraw")}
           >
             {view.draw.offeredBy === you ? "Draw offered" : view.draw.asked[you] ? "Draw declined" : "Offer draw"}
           </button>
           <button
             className="btn"
             disabled={busy}
-            onClick={() => confirm("Resign this game?") && send({ type: "resign" })}
+            onClick={() => setAsking("resign")}
           >
             Resign
           </button>
         </div>
       )}
-      {you && over && <Rematch view={view} you={you} busy={busy} onAsk={() => send({ type: "rematch" })} />}
+      {asking === "resign" && (
+        <ConfirmPopup
+          title="Resign this game?"
+          text="Your opponent wins."
+          action="Yes, resign"
+          danger
+          onConfirm={() => send({ type: "resign" })}
+          onClose={stopAsking}
+        />
+      )}
+      {asking === "offerDraw" && (
+        <ConfirmPopup
+          title="Offer a draw?"
+          text="If your opponent accepts, the game ends with no winner."
+          action="Yes, offer"
+          onConfirm={() => send({ type: "offerDraw" })}
+          onClose={stopAsking}
+        />
+      )}
+      {asking === "acceptDraw" && (
+        <ConfirmPopup
+          title="End this game as a draw?"
+          action="Yes, draw"
+          onConfirm={() => send({ type: "answerDraw", accept: true })}
+          onClose={stopAsking}
+        />
+      )}
     </GameScreen>
   );
 }
@@ -142,7 +176,7 @@ function Rematch({ view, you, busy, onAsk }: {
   return (
     <div>
       {asked && <p className="mb-2">Your opponent wants a rematch.</p>}
-      <button className="btn-primary" disabled={busy} onClick={onAsk}>
+      <button className="btn-primary w-full" disabled={busy} onClick={onAsk}>
         {asked ? "Accept rematch" : "Rematch with colors swapped"}
       </button>
     </div>

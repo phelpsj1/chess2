@@ -33,6 +33,15 @@ export class Board {
     }
   }
 
+  /** The popup with this title. */
+  popup = (title: string) => this.page.getByRole("dialog", { name: title });
+  /** Checks what the result popup says, then closes it to get back to the board. */
+  async closeResult(title: string, reason: string) {
+    await expect(this.popup(title)).toContainText(reason);
+    await this.press("See the board");
+    await expect(this.popup(title)).toHaveCount(0);
+  }
+
   /** `piece` is a color and type like "wN", or a full name like "wR-stonewall-flipped". */
   async expectPiece(tile: string, piece: string) {
     const name = piece.includes("-") ? piece : new RegExp(`^${piece}(-[a-z]+)?$`);

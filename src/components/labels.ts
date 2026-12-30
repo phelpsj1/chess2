@@ -27,3 +27,22 @@ export function endText(result: Result, ended?: Ended): string | null {
 
 export const draftedVariant = (draft: Draft, type: DraftType): Variant =>
   getVariant(type, draft[type]);
+
+/** Null for a draw, or while the game is being played. */
+export function winnerOf(result: Result, ended?: Ended): Color | null {
+  if (ended) return ended === "draw" ? null : ended === "w" ? "b" : "w";
+  return result.status === "checkmate" ? result.winner : null;
+}
+
+/** Why the game ended, to go under who won. */
+export function endReason(result: Result, ended?: Ended): string {
+  if (ended === "draw") return "by agreement";
+  if (ended) return `${COLOR_NAME[ended]} resigned`;
+  switch (result.status) {
+    case "checkmate": return "by checkmate";
+    case "stalemate": return "by stalemate";
+    case "threefold": return "by repetition";
+    case "fiftyMove": return "by the 50-move rule";
+    case "playing": return "";
+  }
+}

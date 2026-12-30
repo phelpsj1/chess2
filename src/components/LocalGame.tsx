@@ -7,6 +7,7 @@ import { DrawPrompt } from "./DrawPrompt";
 import { GameScreen } from "./GameScreen";
 import { useKeepOverRefresh } from "./hotRefresh";
 import { COLOR_NAME } from "./labels";
+import { ConfirmPopup } from "./Popup";
 
 type Phase =
   | { name: "draft"; color: "w" }
@@ -18,6 +19,7 @@ type Phase =
 export function LocalGame() {
   const [phase, setPhase] = useState<Phase>({ name: "draft", color: "w" });
   useKeepOverRefresh("chess2:local", phase, setPhase);
+  const [leaving, setLeaving] = useState(false);
 
   switch (phase.name) {
     case "draft":
@@ -48,6 +50,7 @@ export function LocalGame() {
     case "game": {
       const { state, draw } = phase;
       const over = draw === "agreed" || getResult(state).status !== "playing";
+      const restart = () => setPhase({ name: "draft", color: "w" });
       return (
         <GameScreen
           state={state}
@@ -64,9 +67,10 @@ export function LocalGame() {
               />
             )
           }
+          next={<button className="btn-primary" onClick={restart}>New game</button>}
         >
-          <div className="flex flex-wrap gap-2">
-            {!over && (
+          {!over && (
+            <div className="flex flex-wrap gap-2">
               <button
                 className="btn"
                 disabled={draw === "offered"}
@@ -74,18 +78,19 @@ export function LocalGame() {
               >
                 {draw === "offered" ? "Draw offered" : "Offer draw"}
               </button>
-            )}
-            <button
-              className="btn"
-              onClick={() => {
-                if (over || confirm("Leave this game and draft again?")) {
-                  setPhase({ name: "draft", color: "w" });
-                }
-              }}
-            >
-              New game
-            </button>
-          </div>
+              <button className="btn" onClick={() => setLeaving(true)}>New game</button>
+            </div>
+          )}
+          {leaving && !over && (
+            <ConfirmPopup
+              title="Leave this game?"
+              text="It can’t be continued. You’ll both draft again."
+              action="New game"
+              danger
+              onConfirm={restart}
+              onClose={() => setLeaving(false)}
+            />
+          )}
         </GameScreen>
       );
     }

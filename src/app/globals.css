@@ -52,3 +52,19 @@
     @apply relative flex cursor-pointer flex-col rounded-md border border-line bg-white p-3 sm:p-4 hover:border-accent has-checked:border-accent has-checked:bg-accent/10 has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent;
   }
 }
+
+/* How popups arrive. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.97);
+  }
+}
+.pop-in {
+  animation: pop-in 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-in {
+    animation: none;
+  }
+}

@@ -1,11 +1,12 @@
-import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Chessboard, type PositionDataType } from "react-chessboard";
 import {
   type Action, blastArea, type Color, fromName,
-  type GameState, getResult, legalActions, type Square, toName, variantOf,
+  type GameState, getResult, legalActions, type MoveAction, type Square, toName, variantOf,
 } from "@/game";
 import { ArmyList } from "./DraftScreen";
 import { FeedbackButton } from "./FeedbackButton";
+import { GameOverPopup } from "./GameOverPopup";
 import { useHoldRefresh } from "./hotRefresh";
 import { MoveAnimation } from "./MoveAnimation";
 import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
@@ -15,10 +16,17 @@ import type { MarkColor } from "./marks";
 import { useMarks } from "./useMarks";
 import { useStartAtTop } from "./useStartAtTop";
 import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
+import { PromotionPicker } from "./PromotionPicker";
 
 /** Where a piece is dropped to play a move. For an Outrider's double jump, the second tile. */
 const landing = (action: Action): Square | null =>
   action.type === "move" ? (action.then ?? action.to) : null;
+
+const isPromotion = (action: Action): action is MoveAction =>
+  action.type === "move" && action.promotion !== undefined;
+
+/** Leaves the last move on show for a moment before the result covers it. */
+const RESULT_DELAY_MS = 900;
 
 /** Tiles an action touched, for showing the last turn. */
 function touched(action: Action | null): Square[] {
@@ -60,11 +68,13 @@ interface Props {
   ended?: Ended;
   /** Something to answer, shown right under the board on phones. */
   prompt?: ReactNode;
+  /** What to do once the game is over. In the result popup, then under the board once that is closed. */
+  next?: ReactNode;
   /** Extra controls below the powers. */
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, onAction, ended, prompt, children }: Props) {
+export function GameScreen({ state, viewer, onAction, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -90,6 +100,16 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, children }:
   const canAct =
     !past && result.status === "playing" && !ended && (viewer === "both" || viewer === state.turn);
   const selected = canAct ? chosen : null;
+  const over = result.status !== "playing" || !!ended;
+  const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
+  useEffect(() => {
+    if (!over) return;
+    const timer = setTimeout(() => setResultPopup("open"), RESULT_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setResultPopup("waiting"); // the server refused the last move, or a new game began
+    };
+  }, [over]);
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
@@ -153,6 +173,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, children }:
       ? []
       : actions.flatMap((a) => (a.type === "move" && a.from === selected ? [landing(a)!] : [])),
   );
+  const promotions = canAct ? choices.filter(isPromotion) : [];
   const specials = actions.filter((a) =>
     a.type === "revive"
       ? selected !== null && a.bishops.includes(selected)
@@ -234,6 +255,17 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, children }:
             }}
           />
           <MoveAnimation shown={shown} near={near} dropped={dropped} />
+          {promotions.length > 0 && (
+            <PromotionPicker
+              moves={promotions}
+              at={promotions[0].to}
+              near={near}
+              color={state.turn}
+              draft={state.drafts[state.turn]}
+              onPick={play}
+              onCancel={() => select(null)}
+            />
+          )}
           {/* Keeps presses from moving pieces or scrolling the page. */}
           {drawing && <div className="absolute inset-0 z-30 cursor-crosshair touch-none" />}
         </div>
@@ -249,6 +281,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, children }:
 
         <div className="space-y-5 wide:col-start-2">
         <div aria-live="polite" className="empty:hidden">{prompt}</div>
+        {over && resultPopup === "closed" && <div className="empty:hidden">{next}</div>}
         {drawing && (
           <div className="flex flex-wrap items-center gap-2">
             <p className="w-full">Tap a tile to mark it, or drag to draw an arrow. Only you see this.</p>
@@ -260,7 +293,7 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, children }:
           state={state}
           selected={selected}
           swapping={swapping}
-          choices={choices}
+          choices={promotions.length > 0 ? [] : choices}
           unconfirmed={unconfirmed}
           specials={specials}
           canSwap={swaps.length > 0}
@@ -310,6 +343,16 @@ export function GameScreen({ state, viewer, onAction, ended, prompt, children }:
         </div>
         </div>
       </aside>
+      {over && resultPopup === "open" && (
+        <GameOverPopup
+          result={result}
+          ended={ended}
+          viewer={viewer}
+          onClose={() => setResultPopup("closed")}
+        >
+          {next}
+        </GameOverPopup>
+      )}
     </main>
   );
 }
@@ -330,7 +373,6 @@ function headline(state: GameState, viewer: Props["viewer"]): string {
 
 function choiceLabel(action: Action): string {
   if (action.type !== "move") return "";
-  if (action.promotion) return `Promote to ${PIECE_NAME[action.promotion]}`;
   return action.returnHome
     ? `Capture and return to ${toName(action.from)}`
     : `Capture and stay on ${toName(action.to)}`;

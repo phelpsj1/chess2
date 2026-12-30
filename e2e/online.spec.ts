@@ -24,8 +24,8 @@ async function startOnline(browser: Browser, whiteArmy = PLAIN, blackArmy = PLAI
 }
 
 const resign = async (page: Page) => {
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Resign" }).click();
+  await page.getByRole("button", { name: "Yes, resign" }).click();
 };
 
 test("a full game by share link, then a rematch with colors swapped", async ({ browser }) => {
@@ -47,6 +47,9 @@ test("a full game by share link, then a rematch with colors swapped", async ({ b
   for (const player of [white, black]) {
     await expect(player.headline()).toHaveText("Checkmate. Black wins");
   }
+
+  await expect(black.popup("You won!")).toContainText("by checkmate");
+  await white.closeResult("You lost", "by checkmate");
 
   await white.press("Rematch with colors swapped");
   await expect(white.page.getByText("Waiting for your opponent to accept")).toBeVisible();
@@ -201,6 +204,8 @@ test("resigning ends the game for both @phone", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   await resign(black.page);
   await expect(white.headline()).toHaveText("Black resigned. White wins");
+  await expect(white.popup("You won!")).toContainText("Black resigned");
+  await expect(black.popup("You lost")).toContainText("Black resigned");
   await expect(black.headline()).toHaveText("Black resigned. White wins");
 });
 
@@ -225,8 +230,8 @@ test("creating too many games explains when to try again", async ({ browser }) =
 test("a draw offer can be declined, then accepted", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   const agreeTo = async (player: Board, name: string) => {
-    player.page.once("dialog", (dialog) => dialog.accept());
     await player.press(name);
+    await player.press(/^Yes, /);
   };
   await agreeTo(white, "Offer draw");
   await expect(white.page.getByRole("button", { name: "Draw offered" })).toBeDisabled();
