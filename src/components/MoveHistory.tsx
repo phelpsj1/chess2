@@ -123,7 +123,7 @@ export function MoveHistory({ turns, at, onGo, drawing, onDraw }: Props) {
         <Control label="Go to the latest move" disabled={atEnd} onClick={() => go(turns.length)}>
           <path d="M6 5l7 7-7 7M18 5v14" />
         </Control>
-        <Control label="Draw on the board" pressed={drawing} onClick={onDraw}>
+        <Control label="Mark the board" pressed={drawing} onClick={onDraw}>
           <path d="M4 20l1-5L16 4l4 4L9 19z" strokeWidth="2.5" />
         </Control>
       </div>

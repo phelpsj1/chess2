@@ -60,7 +60,7 @@ test.describe("right mouse button", () => {
 
 test("the pencil button draws without moving pieces @phone", async ({ page }) => {
   const board = await startLocal(page);
-  const pencil = page.getByRole("button", { name: "Draw on the board" });
+  const pencil = page.getByRole("button", { name: "Mark the board" });
   await pencil.click();
   await expect(pencil).toHaveAttribute("aria-pressed", "true");
   const [e2, e4, d5] = [await middle(board, "e2"), await middle(board, "e4"), await middle(board, "d5")];
@@ -83,7 +83,7 @@ test("a finger draws an arrow without scrolling the page @phone", async ({ page,
   test.skip(!isMobile, "needs a touch screen");
   await page.setViewportSize({ width: 320, height: 568 });
   const board = await startLocal(page);
-  await board.press("Draw on the board");
+  await board.press("Mark the board");
   const scroll = await page.evaluate(() => window.scrollY);
   const [from, to] = [await middle(board, "d7"), await middle(board, "d3")];
   const finger = await page.context().newCDPSession(page);
