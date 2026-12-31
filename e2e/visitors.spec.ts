@@ -24,6 +24,15 @@ test("newcomers can read every power before playing @phone", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Play a friend by link" })).toBeVisible();
 });
 
+test("players can read what has changed @phone", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("link", { name: "What’s new" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "What’s new" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 }).first()).toContainText(/20\d\d/);
+  await page.getByRole("link", { name: "Back to the start" }).click();
+  await expect(page.getByRole("button", { name: "Play a friend by link" })).toBeVisible();
+});
+
 test("other sites cannot frame the game", async ({ request }) => {
   const headers = (await request.get("./")).headers();
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");

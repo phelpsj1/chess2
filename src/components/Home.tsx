@@ -86,6 +86,7 @@ export function Home() {
         </ol>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link className="btn" href="/powers">See all 15 powers</Link>
+          <Link className="btn" href="/changelog">What’s new</Link>
           <FeedbackButton game={null} />
         </div>
       </section>
