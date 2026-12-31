@@ -12,7 +12,7 @@ export type HowEnded = "checkmate" | "stalemate" | "threefold" | "fiftyMove" | "
 export interface GameRecord {
   id: string;
   source: Source;
-  /** When it ended, in server time. Null if unknown. */
+  /** When it ended, in server time. Null for some games from before they were kept. */
   at: number | null;
   /** The `RULES_VERSION` it was played under, or like "1-2" if it changed during the game. */
   rules: string;
@@ -56,12 +56,6 @@ function pack(
   };
 }
 
-/** The blast a winner may add after checkmate is left out, so a game is the same with or without it. */
-function upToTheEnd(state: GameState): Pick<GameState, "drafts" | "log"> {
-  const kings = state.board.filter((piece) => piece?.type === "k").length;
-  return { drafts: state.drafts, log: kings < 2 ? state.log?.slice(0, -1) : state.log };
-}
-
 function outcome(state: GameState, resigned: Color | null, agreed: boolean): Pick<GameRecord, "winner" | "how"> | null {
   if (resigned) return { winner: resigned === "w" ? "b" : "w", how: "resigned" };
   if (agreed) return { winner: null, how: "agreed" };
@@ -70,12 +64,12 @@ function outcome(state: GameState, resigned: Color | null, agreed: boolean): Pic
   return { winner: result.status === "checkmate" ? result.winner : null, how: result.status };
 }
 
-/** The record of an online game, or null if it is not over or was only a test. */
-export function recordOfRoom(roomId: string, room: Room, at: number | null): PackedRecord | null {
+/** The record of an online game that just ended, before any finishing blast. Null for our own tests. */
+export function recordOfRoom(roomId: string, room: Room, at: number): PackedRecord | null {
   if (!room.state || room.test || !isOver(room)) return null;
   // Games begun before versions were kept all used the first.
   const began = room.rules ?? 1;
-  return pack(roomId, upToTheEnd(room.state), {
+  return pack(roomId, room.state, {
     source: "online",
     at,
     rules: began === RULES_VERSION ? String(began) : `${began}-${RULES_VERSION}`,

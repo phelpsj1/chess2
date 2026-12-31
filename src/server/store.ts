@@ -28,8 +28,6 @@ export interface Store {
   kept(cursor: string): Promise<{ cursor: string; summaries: string[] }>;
   /** The packed moves of a kept game. Null if there is no such game. */
   keptMoves(id: string): Promise<string | null>;
-  /** Some of the rooms, in the same way as `kept`. */
-  roomIds(cursor: string): Promise<{ cursor: string; ids: string[] }>;
 }
 
 /** Unused rooms disappear on their own. Every change restarts the clock. */
@@ -138,10 +136,6 @@ export function redisStore(url: string, token: string): Store {
     async keptMoves(id) {
       return command<string | null>("HGET", MOVES, id);
     },
-    async roomIds(from) {
-      const [cursor, keys] = await command<[string, string[]]>("SCAN", from, "MATCH", key("*"), "COUNT", 500);
-      return { cursor: String(cursor), ids: keys.map((name) => name.slice(key("").length)) };
-    },
   };
 }
 
@@ -191,9 +185,6 @@ export function memoryStore(): Store {
     },
     async keptMoves(id) {
       return games.get(id)?.moves ?? null;
-    },
-    async roomIds() {
-      return { cursor: "0", ids: [...rooms.keys()] };
     },
   };
 }
