@@ -16,7 +16,7 @@ export interface Piece {
   color: Color;
   /** Original pawn that has never moved. Only these get the long first step. */
   unmoved?: true;
-  /** Stonewall rook turned upside down. */
+  /** Stonewall rook turned upside down. Only in games from before Stonewall was retired. */
   flipped?: true;
 }
 
@@ -75,6 +75,8 @@ export interface Variant {
   name: string;
   /** Short rule text for the draft screen. */
   text: string;
+  /** No longer offered in drafts. Kept so that games begun with it, and saved ones, still play. */
+  retired?: true;
   /** Candidate actions. King safety is checked later, in legal.ts. */
   actions(state: GameState, from: Square): Action[];
   /** Tiles where this piece could capture by moving, given the current blockers. */

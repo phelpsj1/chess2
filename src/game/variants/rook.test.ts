@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getResult, isInCheck } from "..";
+import { draftOptions, getResult, isInCheck } from "..";
 import { fromFen } from "../setup";
 import { act, at, isLegal, move, play, sq, targets } from "../testing/play";
 import type { Action, GameState, PieceType } from "../types";
@@ -26,9 +26,56 @@ describe("Bastion", () => {
   });
 });
 
-describe("Stonewall", () => {
+describe("Vaulter", () => {
+  const drafts = { w: { r: "vaulter" } } as const;
+
+  it("jumps one friendly piece to any empty tile beyond it", () => {
+    const state = fromFen("4k3/8/8/8/8/3P4/3R4/K7 w - - 0 1", drafts);
+    expect(targets(state, "d2")).toEqual(expect.arrayContaining(["d4", "d5", "d6", "d7", "d8"]));
+    expect(targets(state, "d2")).not.toContain("d3");
+    const next = play(state, "d2d6");
+    expect(at(next, "d3")?.type).toBe("p");
+    expect(at(next, "d6")).toEqual({ type: "r", color: "w" });
+  });
+
+  it("jumps along a rank too, and over its own king", () => {
+    expect(targets(fromFen("4k3/8/8/8/8/8/8/2RK4 w - - 0 1", drafts), "c1")).toContain("g1");
+  });
+
+  it("cannot jump two pieces, an enemy piece, or onto anything", () => {
+    const up = (fen: string) => targets(fromFen(fen, drafts), "d2").filter((tile) => tile[0] === "d");
+    expect(up("4k3/8/8/8/3P4/3P4/3R4/K7 w - - 0 1")).toEqual(["d1"]);
+    expect(up("4k3/8/8/3P4/8/3P4/3R4/K7 w - - 0 1").sort()).toEqual(["d1", "d4"]);
+    expect(up("4k3/8/8/8/8/3n4/3R4/K7 w - - 0 1").sort()).toEqual(["d1", "d3"]);
+    // An enemy beyond the friend can be neither taken nor passed
+    expect(up("4k3/8/8/3n4/8/3P4/3R4/K7 w - - 0 1").sort()).toEqual(["d1", "d4"]);
+  });
+
+  it("captures and gives check like a normal rook, but not through the piece it can jump", () => {
+    expect(isLegal(fromFen("4k3/8/8/3n4/8/8/3R4/K7 w - - 0 1", drafts), move("d2", "d5"))).toBe(true);
+    expect(isInCheck(fromFen("3k4/8/8/8/8/8/3R4/K7 b - - 0 1", drafts), "b")).toBe(true);
+    expect(isInCheck(fromFen("3k4/8/8/8/8/3P4/3R4/K7 b - - 0 1", drafts), "b")).toBe(false);
+  });
+
+  it("can jump in to block a check, but not out of a pin", () => {
+    const check = fromFen("4r1k1/8/8/8/8/8/N7/R3K3 w - - 0 1", drafts);
+    expect(targets(fromFen("4r1k1/8/8/8/R1N5/8/8/4K3 w - - 0 1", drafts), "a4")).toEqual(["e4"]);
+    expect(isLegal(check, move("a1", "a5"))).toBe(false);
+    expect(targets(fromFen("4r1k1/8/8/8/3PR3/8/8/4K3 w - - 0 1", drafts), "e4").every((tile) => tile[0] === "e")).toBe(true);
+  });
+
+  it("can still castle", () => {
+    expect(isLegal(fromFen("4k3/8/8/8/8/8/8/4K2R w K - 0 1", drafts), move("e1", "g1"))).toBe(true);
+  });
+});
+
+describe("Stonewall, in games begun before it was retired", () => {
   const drafts = { w: { r: "stonewall" } } as const;
   const flip = (name: string): Action => ({ type: "flip", from: sq(name) });
+
+  it("can no longer be drafted", () => {
+    expect(draftOptions("r")).toEqual(["bastion", "vaulter", "garrison"]);
+  });
 
   it("flips as a full turn and can never act again", () => {
     let state = act(fromFen("4k3/8/8/8/3R4/8/8/K7 w - - 5 1", drafts), flip("d4"));

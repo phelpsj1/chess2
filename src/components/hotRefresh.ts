@@ -5,10 +5,10 @@ import { BASE_PATH } from "@/basePath";
 
 /**
  * Open pages reload themselves after a deploy until this moment: midnight US Eastern at the end of
- * 2026-12-30. Move it forward to turn hot refresh back on.
+ * 2027-01-07. Move it forward before then to keep it on: a page that has stopped checking cannot be told.
  */
-const HOT_REFRESH_UNTIL = Date.UTC(2026, 11, 31, 5);
-const CHECK_EVERY = 10_000;
+const HOT_REFRESH_UNTIL = Date.UTC(2027, 0, 8, 5);
+const CHECK_EVERY = 30_000;
 /** How long to wait before trying the same version again, if a reload still gave the old page. */
 const RETRY_AFTER = 60_000;
 const TRIED = "chess2:refresh-tried";

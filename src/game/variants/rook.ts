@@ -1,4 +1,4 @@
-import { movesTo, quietMovesTo, rays, resolveMove, revive, setSquare, steps } from "../board";
+import { movesTo, quietMovesTo, ray, rays, resolveMove, revive, setSquare, steps } from "../board";
 import { DIAGONAL, promotionRank, rankOf, STRAIGHT } from "../geometry";
 import type { GameState, Square, Variant } from "../types";
 
@@ -21,8 +21,29 @@ const bastion: Variant = {
   ],
 };
 
+/** The empty tiles beyond the first piece on each line, if that piece is friendly. */
+function vaults(state: GameState, from: Square): Square[] {
+  const { color } = state.board[from]!;
+  return STRAIGHT.flatMap((direction) => {
+    const over = ray(state, from, direction).at(-1);
+    return over !== undefined && state.board[over]?.color === color ? ray(state, over, direction) : [];
+  });
+}
+
+const vaulter: Variant = {
+  ...basic,
+  name: "Vaulter",
+  text: "May also jump over one of your own pieces and land on any empty tile beyond it, but cannot capture that way.",
+  actions: (state, from) => [
+    ...basic.actions(state, from),
+    ...quietMovesTo(state, from, vaults(state, from)),
+  ],
+};
+
+/** Replaced by Vaulter on 2026-12-31. */
 const stonewall: Variant = {
   name: "Stonewall",
+  retired: true,
   text: "May spend a turn to flip over for good. It can then never move, attack or be taken.",
   actions: (state, from) =>
     state.board[from]!.flipped ? [] : [...basic.actions(state, from), { type: "flip", from }],
@@ -48,4 +69,4 @@ const garrison: Variant = {
   },
 };
 
-export const rookVariants = { basic, bastion, stonewall, garrison };
+export const rookVariants = { basic, bastion, vaulter, garrison, stonewall };

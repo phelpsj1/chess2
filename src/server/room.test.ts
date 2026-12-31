@@ -5,7 +5,7 @@ import { handle, newRoom, type Room, type RoomRequest, viewFor } from "./room";
 import { memoryStore } from "./store";
 
 const WHITE: Draft = { p: "lancer", r: "bastion", n: "ambusher", b: "zealot", q: "regent" };
-const BLACK: Draft = { p: "lancer", r: "stonewall", n: "reaper", b: "saint", q: "trickster" };
+const BLACK: Draft = { p: "lancer", r: "vaulter", n: "reaper", b: "saint", q: "trickster" };
 
 const joined = () => handle(newRoom("w", "white"), 1, "black", { type: "join" });
 const started = () => {
@@ -102,6 +102,7 @@ describe("draft", () => {
 
   it.each([
     ["the test-only basic variant", { ...WHITE, p: "basic" }],
+    ["a retired power", { ...WHITE, r: "stonewall" }],
     ["an inherited property name", { ...WHITE, p: "constructor" }],
     ["a missing pick", { p: "lancer" }],
     ["nothing", null],

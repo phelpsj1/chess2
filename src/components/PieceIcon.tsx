@@ -1,5 +1,5 @@
 import { defaultPieces, type PieceRenderObject } from "react-chessboard";
-import { type Color, draftOptions, type GameState, type Piece, type PieceType } from "@/game";
+import { type Color, allPowers, type GameState, type Piece, type PieceType } from "@/game";
 import { DRAFT_ORDER } from "./labels";
 import { SKINS } from "./skins";
 
@@ -27,7 +27,7 @@ function PieceImage({ color, type, power }: { color: Color; type: PieceType; pow
 export const boardPieces: PieceRenderObject = { ...defaultPieces };
 for (const color of ["w", "b"] as const) {
   for (const type of DRAFT_ORDER) {
-    for (const power of draftOptions(type)) {
+    for (const power of allPowers(type)) {
       const name = `${code(color, type)}-${power}`;
       const image = <PieceImage color={color} type={type} power={power} />;
       boardPieces[name] = () => image;

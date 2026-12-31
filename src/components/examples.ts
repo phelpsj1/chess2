@@ -29,7 +29,7 @@ interface Example {
 const at = fromName;
 const move = (from: string, to: string, more = {}): Action => ({ type: "move", from: at(from), to: at(to), ...more });
 
-/** An example for every power a player can draft. A test plays each one. */
+/** An example for every power, retired ones included. A test plays each one. */
 export const EXAMPLES: Record<string, Example> = {
   scion: {
     fen: "7k/8/8/4n3/3P4/8/8/7K w - - 0 1", from: "b2", size: 5, piece: "d4", action: move("d4", "e5"),
@@ -46,6 +46,10 @@ export const EXAMPLES: Record<string, Example> = {
   bastion: {
     fen: "7k/8/8/8/3R4/8/8/7K w - - 0 1", from: "b2", size: 5, piece: "d4",
     caption: "One step diagonally, but only onto an empty tile.",
+  },
+  vaulter: {
+    fen: "7k/8/8/8/8/3P4/3R4/7K w - - 0 1", from: "b2", size: 5, piece: "d2",
+    caption: "It jumps its own pawn and lands on any empty tile beyond.",
   },
   stonewall: {
     fen: "7k/8/5q2/8/3R4/8/8/7K w - - 0 1", from: "b2", size: 5, piece: "d4", action: { type: "flip", from: at("d4") },
