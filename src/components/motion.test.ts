@@ -55,9 +55,9 @@ describe("standard moves", () => {
 
 describe("powers", () => {
   it("shows an Ambusher going there and back", () => {
-    const before = play(game({ n: "ambusher" }), "g1f3", "e7e5");
-    const after = act(before, move("f3", "e5", { returnHome: true }));
-    expect(named(before, after)).toEqual({ slides: ["f3 e5 f3"], vanish: ["e5"] });
+    const before = play(game({ n: "ambusher" }), "g1f3", "b8c6", "f3e5", "a7a6");
+    const after = act(before, move("e5", "c6", { returnHome: true }));
+    expect(named(before, after)).toEqual({ slides: ["e5 c6 e5"], vanish: ["c6"] });
   });
 
   it("shows both of an Outrider's jumps", () => {

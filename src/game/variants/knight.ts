@@ -15,11 +15,12 @@ const basic: Variant = {
 const ambusher: Variant = {
   ...basic,
   name: "Ambusher",
-  text: "After capturing, it may jump straight back to the tile it came from.",
+  text: "After capturing, it may jump straight back to the tile it came from. It cannot capture pawns.",
   actions: (state, from) =>
-    movesTo(state, from, attacks(state, from)).flatMap((move) =>
+    movesTo(state, from, attacks(state, from).filter((to) => state.board[to]?.type !== "p")).flatMap((move) =>
       state.board[move.to] ? [move, { ...move, returnHome: true }] : [move],
     ),
+  // Still handles pawn captures, so that games played before they were ruled out keep replaying
   resolve(draft, action) {
     if (action.type !== "move") return;
     resolveMove(draft, action.from, action.to);

@@ -191,13 +191,16 @@ test.describe("rook powers", () => {
 test.describe("knight powers", () => {
   test("Ambusher captures and returns, or stays", async ({ page }) => {
     const board = await startLocal(page);
-    await board.play("g1f3", "e7e5");
-    await board.tap("f3");
+    await board.play("g1f3", "b8c6", "f3e5", "a7a6");
+    // It cannot capture pawns.
+    await board.expectRefused("e5", "d7");
+    await board.expectPiece("d7", "bP");
     await board.tap("e5");
-    await expect(page.getByRole("button", { name: "Capture and stay on e5" })).toBeVisible();
-    await board.press("Capture and return to f3");
-    await board.expectPiece("f3", "wN");
-    await board.expectEmpty("e5");
+    await board.tap("c6");
+    await expect(page.getByRole("button", { name: "Capture and stay on c6" })).toBeVisible();
+    await board.press("Capture and return to e5");
+    await board.expectPiece("e5", "wN");
+    await board.expectEmpty("c6");
     await expect(board.headline()).toHaveText("Black to move");
   });
   test("Outrider jumps twice @phone", async ({ page }) => {

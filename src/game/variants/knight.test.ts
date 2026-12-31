@@ -9,11 +9,11 @@ describe("Ambusher", () => {
   const home = (from: string, to: string) => move(from, to, { returnHome: true });
 
   it("may capture and return, or capture and stay", () => {
-    const state = fromFen("7k/8/8/3p4/8/4N3/8/K7 w - - 0 1", drafts);
+    const state = fromFen("7k/8/8/3r4/8/4N3/8/K7 w - - 0 1", drafts);
     const back = act(state, home("e3", "d5"));
     expect(at(back, "e3")?.type).toBe("n");
     expect(at(back, "d5")).toBeNull();
-    expect(back.dead.b).toEqual(["p"]);
+    expect(back.dead.b).toEqual(["r"]);
     expect(back.turn).toBe("b");
     expect(at(play(state, "e3d5"), "d5")?.type).toBe("n");
   });
@@ -23,19 +23,45 @@ describe("Ambusher", () => {
   });
 
   it("cannot capture and return while pinned", () => {
-    const state = fromFen("4r2k/8/8/3p4/8/4N3/8/4K3 w - - 0 1", drafts);
+    const state = fromFen("4r2k/8/8/3b4/8/4N3/8/4K3 w - - 0 1", drafts);
     expect(isLegal(state, home("e3", "d5"))).toBe(false);
     expect(isLegal(state, move("e3", "d5"))).toBe(false);
   });
 
   it("can only return if that keeps the king safe", () => {
     // Capturing on e5 blocks the rook. Returning would open the file again.
-    const blocking = fromFen("4r2k/8/8/4p3/2N5/8/8/4K3 w - - 0 1", drafts);
+    const blocking = fromFen("4r2k/8/8/4b3/2N5/8/8/4K3 w - - 0 1", drafts);
     expect(isLegal(blocking, home("c4", "e5"))).toBe(false);
     expect(isLegal(blocking, move("c4", "e5"))).toBe(true);
     // Capturing the checking piece itself is safe either way.
     const checker = fromFen("7k/8/8/4r3/2N5/8/8/4K3 w - - 0 1", drafts);
     expect(isLegal(checker, home("c4", "e5"))).toBe(true);
+  });
+
+  it.each(["scion", "lancer", "rogue"] as const)("cannot capture a %s pawn, returning or not", (p) => {
+    const state = fromFen("7k/8/8/3p4/8/4N3/8/K7 w - - 0 1", { w: { n: "ambusher" }, b: { p } });
+    expect(isLegal(state, move("e3", "d5"))).toBe(false);
+    expect(isLegal(state, home("e3", "d5"))).toBe(false);
+    expect(targets(state, "e3")).toEqual(["c2", "c4", "d1", "f1", "f5", "g2", "g4"]);
+  });
+
+  it("can capture a pawn that has promoted", () => {
+    const state = fromFen("7k/8/8/8/8/1N6/3p4/K7 b - - 0 1", drafts);
+    const promoted = act(state, move("d2", "d1", { promotion: "q" }));
+    const next = play(promoted, "a1a2", "d1d2");
+    expect(isLegal(next, home("b3", "d2"))).toBe(true);
+  });
+
+  it("cannot stop a check by capturing the pawn that gives it", () => {
+    const pawn = "7k/8/8/8/8/1N6/3p4/4K3 w - - 0 1";
+    expect(isInCheck(fromFen(pawn, drafts), "w")).toBe(true);
+    expect(isLegal(fromFen(pawn, drafts), move("b3", "d2"))).toBe(false);
+    expect(isLegal(fromFen(pawn), move("b3", "d2"))).toBe(true);
+  });
+
+  it("still guards a pawn's tile, so a king cannot capture there", () => {
+    const state = fromFen("8/8/3k4/3P4/8/4N3/8/K7 b - - 0 1", drafts);
+    expect(isLegal(state, move("d6", "d5"))).toBe(false);
   });
 
   it("gives check like a normal knight", () => {
