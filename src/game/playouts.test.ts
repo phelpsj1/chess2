@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyAction, type Color, type Draft, draftOptions, type GameState, getResult, isInCheck,
+  allPowers, applyAction, type Color, type Draft, draftOptions, type GameState, getResult, isInCheck,
   legalActions, newGame,
 } from ".";
 import { other } from "./geometry";
@@ -9,7 +9,7 @@ import { pick, seeded } from "./testing/random";
 function randomDraft(random: () => number): Draft {
   return {
     p: pick(random, draftOptions("p")),
-    r: pick(random, draftOptions("r")),
+    r: pick(random, allPowers("r")), // games begun with a retired rook still have to work
     n: pick(random, draftOptions("n")),
     b: pick(random, draftOptions("b")),
     q: pick(random, draftOptions("q")),

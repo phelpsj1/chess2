@@ -9,6 +9,9 @@ const ATTEMPTS = 4;
 const HOLD_MS = 25_000;
 const missing = () => new Refused("This game does not exist or has expired", 404);
 
+/** Pages show this in place of the game. Reloading brings them back to the same seat. */
+const outdated = () => new Refused("Chess Two was updated. Reload this page to get back to your game.", 503);
+
 /**
  * The room as this visitor may see it, or 204 if `?version=` is already current.
  * With `&wait=1` the answer is held until something changes, so moves arrive at once.
@@ -17,6 +20,7 @@ export async function GET(request: Request, { params }: Context) {
   return respond(async (store) => {
     const { id } = await params;
     const { searchParams } = new URL(request.url);
+    if (!searchParams.has("page")) throw outdated();
     const known = searchParams.get("version");
     if (known !== null && searchParams.has("wait")) {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(HOLD_MS)]);

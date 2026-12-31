@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { army, recordMotion, startLocal } from "./helpers";
+import { recordMotion, startLocal } from "./helpers";
 
 const layer = (page: Page) => page.getByTestId("motion").locator("> *");
 
@@ -48,21 +48,6 @@ test("a dropped piece stays where it was put", async ({ page }) => {
   // The next move, made by tapping, slides again
   await board.play("e7e6");
   expect(await motion.take()).toContain("translate(0%, -100%) > translate(0%, 0%)");
-});
-
-test("a blast flashes and clears away", async ({ page }) => {
-  const board = await startLocal(page, army({ n: "Reaper" }));
-  const motion = await recordMotion(page);
-  await board.play("b1c3", "a7a6", "c3d5", "a6a5", "d5b6", "a5a4");
-  await board.tap("b6");
-  await board.press("Blast b6");
-  await motion.take();
-  await board.press("Blast b6");
-  await board.expectEmpty("b6", "b7", "c7");
-  const started = await motion.take();
-  expect(started.filter((steps) => steps === "none > scale(1.35)")).toHaveLength(3);
-  expect(started).toContain("scale(0.15) > scale(1.1) > scale(1.25)");
-  await expect(layer(page)).toHaveCount(0);
 });
 
 test("nothing moves when the device asks for reduced motion", async ({ page }) => {

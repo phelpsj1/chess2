@@ -11,7 +11,8 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 - `src/computer/` is the computer opponent. It asks the engine for legal actions and looks a few turns ahead, in a Web Worker in the browser (`worker.ts`), so it costs no server time. A new power works without changes there, but `gain` and `evaluate` in `search.ts` may need to know what it is worth.
 - `src/components/` is the UI, using react-chessboard. It never decides legality. It only shows what the engine returns.
 - The whole app is served under `/chess2`, set in `src/basePath.ts`. Next.js adds it to links and pages, but `fetch` calls must add it themselves.
-- `src/components/hotRefresh.ts` reloads open pages after a deploy, until the date set there. Call `useHoldRefresh` for anything a reload would lose.
+- `src/components/hotRefresh.ts` reloads open pages after a deploy, until the date set there. Pages stop checking for good at that date, so move it before then. Call `useHoldRefresh` for anything a reload would lose.
+- To drop a power, mark it `retired` instead of deleting it, so live and saved games keep working.
 - `src/components/skins.ts` draws each power's look, in white and black. A new or renamed power needs one there, and a test checks that none is missing.
 - `src/components/changes.ts` is the changelog players read at `/changelog`. Add a line in every pull request that changes something players would notice, in plain words. A test fails if a new `RULES_VERSION` is not listed there.
 - `src/app/opengraph-image.png` is the picture shown when a link is shared, and `icon.svg` and `apple-icon.png` are the tab icons. They are drawn from the skins, so redo them if those change.
@@ -27,7 +28,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 A turn is one action. Follow-ups are fields on that action, so a turn never sits half finished:
 
 - `move`: from, to, optional promotion, optional `returnHome` (Ambusher), optional `then` (Outrider)
-- `flip`: Stonewall
+- `flip`: Stonewall, which is retired: it cannot be drafted, but games begun with it still play
 - `blast`: Reaper, Regent
 - `swapSacrifice`: Trickster
 - `revive`: Saint
@@ -35,7 +36,7 @@ A turn is one action. Follow-ups are fields on that action, so a turn never sits
 
 State must track: board, turn, drafts, dead pieces per side, the piece captured on the last turn, castling rights, last move, the log of every action, pending choice, position history and the 50-move count.
 
-Attack detection is separate from move generation. Bastion, Pastor and Outrider have moves that cannot capture, while Zealot can attack tiles around a corner.
+Attack detection is separate from move generation. Bastion, Vaulter, Pastor and Outrider have moves that cannot capture, while Zealot can attack tiles around a corner.
 
 Blast radius counts as an attack on the enemy king: 1 tile around a Reaper, 2 around a Regent. It ignores blockers. It does not count when that blast would also destroy the attacker's own king. Flipped rooks survive every blast.
 
@@ -47,9 +48,12 @@ Pawns need a flag for "original and never moved", because rank alone does not de
 
 The move list and arrows replay `log` in the browser (`src/components/moveRecord.ts`). Looking back is view only and never changes the game.
 
-The board always shows the new position at once. `src/components/MoveAnimation.tsx` then plays the change on top, from the plan made by `src/components/motion.ts`, so an animation never delays a turn. It is skipped when the device asks for reduced motion.
-
-A Reaper's blast also plays a cut scene over the whole screen (`src/components/CutScene.tsx`), drawn live as black, white and red manga ink from the real position (`src/components/ink/`, with the shots in `reaperScene.ts`). That is the style for every cut scene. three.js loads only in games with a Reaper, and a device without WebGL just shows the blast on the board. It plays in every game mode, while the board's own blast waits under it. Nothing about it is stored or sent: each screen starts it from the blast itself. To keep screens in step, the server sends how long ago the last action was played (`playedAgo` in `RoomView`), and a late screen joins partway. One that hears of it after the scene is over, as in a quiet game, plays all of it. A newer action ends it at once, so it never holds up the game, and the computer waits for it. Add the next cut scene in `sceneBetween`.
+The board always shows the new position at once. `src/components/MoveAnimation.tsx` then plays the change on top, so an animation never delays a turn. It is skipped when the device asks for reduced motion.
+- Plain moves, and every step back, are a slide, from the plan made by `src/components/motion.ts`.
+- Everything else is a short film in black ink on a canvas over the board (`src/components/ink/`): captures, powers, promotion, castling, and how the game ends. `film.ts` picks it from the two positions, with different versions for different situations. `moves.ts`, `blasts.ts` and `endings.ts` say how each looks as a function of time, `draw.ts` has the ink, and `stage.ts` draws a frame. The canvas draws the pieces too, and the real ones are hidden meanwhile (`data-film` on the board).
+- Films also play when stepping forward through old moves. Pressing the board or a newer move ends one at once. The result popup, the computer and "Play the moves" wait for it.
+- Red is only for what is about to be destroyed or just was.
+- A new or changed power needs its film updated, with a position in `ink/testing/scenes.ts`. A test plays random games and checks that every film ends on the new position.
 
 The example diagrams on the draft screen and the page of all powers come from `src/components/examples.ts`. The engine works out what each one shows. A new power needs an example there, and a test checks that none is missing.
 
@@ -73,6 +77,7 @@ Popups use `src/components/Popup.tsx`, never the browser's own `confirm`. A draw
 - Vercel sockets close at the function time limit and players may be on different instances, so clients must reconnect and reload state from Redis.
 - Clients ask `/api/rooms/[id]?version=N&wait=1`. The server holds the request for up to 25 seconds and answers the moment a save is published on the room's Redis channel, so moves arrive at once. If nothing is held (Redis cannot subscribe), clients fall back to checking on a timer.
 - To stay within free plan limits, requests are held only while a game is being played and someone moved in the last 5 minutes. Otherwise clients check on a timer that slows down (`pollDelay` in `useRoom.ts`), and hidden tabs stop asking. After failures they wait longer each time, up to a minute. A held request keeps a Vercel server running, and Hobby includes about 180 hours of that a month, shared by all games.
+- `ROOM_PAGE` in `src/server/room.ts` is sent with each request for a room. Pages from before 2027 do not send it and are asked to reload.
 - `src/server/room.ts` holds the room rules and is pure. `viewFor` is the only thing sent to clients.
 - A game's code is its id in the link: 6 characters, set in `src/gameCode.ts`. Games made before this have longer ids, which must keep working.
 - Each save checks the version it read, so two requests at once cannot overwrite each other.

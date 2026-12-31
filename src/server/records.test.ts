@@ -116,6 +116,12 @@ describe("games sent by a browser", () => {
     expect((await kept())[1]).toMatchObject({ source: "device", winner: null, how: "agreed" });
   });
 
+  it("are kept when played with a power retired since", async () => {
+    const old = { w: WHITE, b: { ...DRAFT, r: "stonewall" } };
+    expect((await report({ drafts: old })).status).toBe(204);
+    expect((await kept())[0].drafts).toEqual(old);
+  });
+
   it.each([
     ["unfinished", { log: MATE.slice(0, 2) }],
     ["illegal", { log: [move("e2", "e7")], ended: "w" }],

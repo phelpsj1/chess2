@@ -2,7 +2,7 @@
 
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { BASE_PATH } from "@/basePath";
-import { type Action, applyAction, draftOptions, type GameState, getVariant, newGame } from "@/game";
+import { type Action, applyAction, allPowers, type GameState, getVariant, newGame } from "@/game";
 import type { GameRecord, HowEnded, Source } from "@/server/records";
 import { GameScreen } from "./GameScreen";
 import { powerStats, type Side } from "./gameStats";
@@ -225,7 +225,7 @@ function Overview({ games, onOpen }: { games: GameRecord[]; onOpen: (game: GameR
               <tr>
                 <th colSpan={5} scope="colgroup" className="pt-5 pb-1 font-medium capitalize">{PIECE_NAME[type]}</th>
               </tr>
-              {draftOptions(type).map((id) => {
+              {allPowers(type).map((id) => {
                 const { wins, losses, draws } = stats[id] ?? { wins: 0, losses: 0, draws: 0 };
                 const decided = wins + losses;
                 return (

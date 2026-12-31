@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, type DraftType, draftOptions, type GameState } from "@/game";
+import { allPowers, applyAction, type DraftType, type GameState } from "@/game";
 import { isLegal } from "@/game/testing/play";
 import { diagramFor, EXAMPLES } from "./examples";
 import { DRAFT_ORDER } from "./labels";
 
-const ALL = DRAFT_ORDER.flatMap((type) => draftOptions(type).map((id) => [id, type] as [string, DraftType]));
+const ALL = DRAFT_ORDER.flatMap((type) => allPowers(type).map((id) => [id, type] as [string, DraftType]));
 
 describe("example diagrams", () => {
   it("cover every power, and nothing else", () => {
@@ -48,6 +48,7 @@ describe("example diagrams", () => {
     expect(added("p", "lancer")).toBe(1);
     expect(added("p", "rogue")).toBe(2);
     expect(added("r", "bastion")).toBe(4);
+    expect(added("r", "vaulter")).toBe(3);
     expect(added("b", "zealot")).toBe(1);
     expect(added("q", "valkyrie")).toBe(8);
   });

@@ -166,17 +166,13 @@ test.describe("rook powers", () => {
     await board.play("b2b4", "a7a6", "a1b2");
     await board.expectPiece("b2", "wR");
   });
-  test("Stonewall flips for good and blocks its own castling", async ({ page }) => {
-    const board = await startLocal(page, army({ r: "Stonewall" }));
-    await board.play("g1f3", "a7a6", "e2e4", "a6a5", "f1e2", "b7b6");
-    await board.tap("h1");
-    await board.press("Flip rook");
-    await board.press("Flip rook");
-    await board.expectPiece("h1", "wR-stonewall-flipped");
-    await board.play("b6b5");
-    await board.expectRefused("e1", "g1");
-    await board.tap("h1");
-    await expect(page.getByRole("button", { name: "Flip rook" })).toHaveCount(0);
+  test("Vaulter jumps its own pawn, but not to capture", async ({ page }) => {
+    const board = await startLocal(page, army({ r: "Vaulter" }));
+    await expect(page.getByText("Stonewall")).toHaveCount(0);
+    await board.expectRefused("a1", "a7");
+    await board.play("a1a5");
+    await board.expectPiece("a5", "wR-vaulter");
+    await board.expectPiece("a2", "wP");
   });
   test("Garrison revives a pawn where it stood", async ({ page }) => {
     const board = await startLocal(page, army({ r: "Garrison" }), army({ n: "Outrider" }));

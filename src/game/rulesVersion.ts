@@ -6,5 +6,6 @@
  *    on its second jump.
  * 2. From 2026-12-31, an Ambusher cannot capture pawns.
  * 3. From 2026-12-31, an Ambusher can capture pawns again, but must stay where it captured one.
+ * 4. From 2026-12-31, Vaulter replaces Stonewall. Games begun with Stonewall keep it.
  */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;

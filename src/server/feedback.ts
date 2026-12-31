@@ -1,6 +1,6 @@
 import { COLOR_NAME, DRAFT_ORDER, draftedVariant, type Ended, endText, PIECE_NAME } from "@/components/labels";
 import { moveRecord } from "@/components/moveRecord";
-import { applyAction, type Color, type GameState, getResult, newGame, toName } from "@/game";
+import { allPowers, applyAction, type Color, type GameState, getResult, newGame, toName } from "@/game";
 import { findLegal, readDraft, Refused } from "./room";
 
 const REPO = "phelpsj1/chess2";
@@ -70,7 +70,7 @@ function replay(game: Record<string, unknown>): GameState | null {
   if (!Array.isArray(log) || log.length > MAX_ACTIONS) return null;
   const drafts = fields(game.drafts);
   try {
-    let state = newGame({ w: readDraft(drafts.w), b: readDraft(drafts.b) });
+    let state = newGame({ w: readDraft(drafts.w, allPowers), b: readDraft(drafts.b, allPowers) });
     for (const given of log) {
       const action = findLegal(state, given);
       if (!action) return null;
