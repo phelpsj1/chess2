@@ -14,6 +14,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 - `src/components/hotRefresh.ts` reloads open pages after a deploy, until the date set there. Pages stop checking for good at that date, so move it before then. Call `useHoldRefresh` for anything a reload would lose.
 - To drop a power, mark it `retired` instead of deleting it, so live and saved games keep working.
 - `src/components/skins.ts` draws each power's look, in white and black. A new or renamed power needs one there, and a test checks that none is missing.
+- `src/components/changes.ts` is the changelog players read at `/changelog`. Add a line in every pull request that changes something players would notice, in plain words. A test fails if a new `RULES_VERSION` is not listed there.
 - `src/app/opengraph-image.png` is the picture shown when a link is shared, and `icon.svg` and `apple-icon.png` are the tab icons. They are drawn from the skins, so redo them if those change.
 - `src/server/` handles rooms and Redis (multiplayer phase only).
 
