@@ -65,6 +65,8 @@ interface Props {
   viewer: Color | "both" | null;
   /** The opponent is the computer. */
   computer?: boolean;
+  /** A finished game opened to look through, so nothing announces the result. */
+  review?: boolean;
   onAction: (action: Action) => void;
   /** How long ago the last move was played, if another screen may have shown it first. */
   playedAgo?: number | null;
@@ -80,7 +82,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, computer, onAction, playedAgo, onScene, ended, prompt, next, children }: Props) {
+export function GameScreen({ state, viewer, computer, review, onAction, playedAgo, onScene, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -108,7 +110,7 @@ export function GameScreen({ state, viewer, computer, onAction, playedAgo, onSce
   const selected = canAct ? chosen : null;
   const over = result.status !== "playing" || !!ended;
   /** Blasts the winner may still set off to destroy the king. The result waits for one. */
-  const finishers = useMemo(() => (ended ? [] : finishingBlasts(state)), [state, ended]);
+  const finishers = useMemo(() => (ended || review ? [] : finishingBlasts(state)), [state, ended, review]);
   const finishing = finishers.length > 0;
   const winner: Color = state.turn === "w" ? "b" : "w";
   const canFinish = finishing && !past && (viewer === "both" || viewer === winner);
@@ -116,13 +118,13 @@ export function GameScreen({ state, viewer, computer, onAction, playedAgo, onSce
   const [feedbackAsked, setFeedbackAsked] = useState(0);
   const [inScene, setInScene] = useState(false);
   useEffect(() => {
-    if (!over || inScene || finishing) return;
+    if (!over || review || inScene || finishing) return;
     const timer = setTimeout(() => setResultPopup("open"), RESULT_DELAY_MS);
     return () => {
       clearTimeout(timer);
       setResultPopup("waiting"); // the server refused the last move, or a new game began
     };
-  }, [over, inScene, finishing]);
+  }, [over, review, inScene, finishing]);
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;

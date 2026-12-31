@@ -8,7 +8,11 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   timeout: 30_000,
-  use: { baseURL: url.replace(/\/*$/, "/") },
+  use: {
+    baseURL: url.replace(/\/*$/, "/"),
+    // Keeps test games on a deployed site out of the record of finished games.
+    extraHTTPHeaders: process.env.E2E_URL ? { "x-chess2-test": "1" } : undefined,
+  },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, grepInvert: /@timing/ },
     { name: "phone", use: { ...devices["Pixel 7"] }, grep: /@phone/ },
@@ -20,5 +24,5 @@ export default defineConfig({
   ],
   webServer: process.env.E2E_URL
     ? undefined
-    : { command: `npx next start -p ${PORT}`, port: PORT, reuseExistingServer: false },
+    : { command: `npx next start -p ${PORT}`, port: PORT, reuseExistingServer: false, env: { GAMES_KEY: "test-key" } },
 });

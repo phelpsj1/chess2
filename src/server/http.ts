@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { CODE_LENGTH, CODE_LETTERS } from "@/gameCode";
 import { Refused } from "./room";
 import { getStore, type Store } from "./store";
@@ -12,6 +12,17 @@ export const hashToken = (token: string) => createHash("sha256").update(token).d
 export function seatFrom(request: Request): string | null {
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
   return token ? hashToken(token) : null;
+}
+
+/** Only the site's owner, who has the key, may look at the kept games. */
+export function requireOwner(request: Request): void {
+  const key = process.env.GAMES_KEY;
+  if (!key) throw new Refused("Looking at games is not set up yet", 503);
+  const given = seatFrom(request) ?? "";
+  const wanted = hashToken(key);
+  if (given.length !== wanted.length || !timingSafeEqual(Buffer.from(given), Buffer.from(wanted))) {
+    throw new Refused("That key is not right", 403);
+  }
 }
 
 export async function readBody(request: Request): Promise<Record<string, unknown>> {

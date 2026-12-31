@@ -2,6 +2,7 @@ import {
   type Action, applyAction, type Color, type Draft, draftOptions, type DraftType, type GameState,
   finishingBlasts, getResult, legalActions, newGame,
 } from "@/game";
+import { RULES_VERSION } from "@/game/rulesVersion";
 
 /** Everything stored for one share link. Never send this to a client; use `viewFor`. */
 export interface Room {
@@ -17,6 +18,10 @@ export interface Room {
   positionSince?: number;
   /** When the last action was saved, in server time. Missing in games begun before it was kept. */
   playedAt?: number;
+  /** The `RULES_VERSION` when the game began. Missing in games begun before it was kept. */
+  rules?: number;
+  /** Made by our own browser tests on the live site, so it is not kept as a record. */
+  test?: true;
 }
 
 export interface DrawTalk {
@@ -116,7 +121,7 @@ export function findLegal(state: GameState, action: unknown): Action | null {
   return [...legalActions(state), ...finishingBlasts(state)].find((legal) => canonical(legal) === wanted) ?? null;
 }
 
-const isOver = (room: Room) =>
+export const isOver = (room: Room) =>
   room.resigned !== null || drawOf(room).agreed ||
   (room.state !== null && getResult(room.state).status !== "playing");
 
@@ -145,7 +150,7 @@ export function handle(
       if (room.picks[you]) throw new Refused("Your picks are already locked in");
       const picks = { ...room.picks, [you]: readDraft(request.picks) };
       const { w, b } = picks;
-      return { ...room, picks, state: w && b ? newGame({ w, b }) : null };
+      return { ...room, picks, state: w && b ? newGame({ w, b }) : null, rules: RULES_VERSION };
     }
     case "action": {
       if (!room.state || (isOver(room) && !canFinish(room))) throw new Refused("There is no game in progress");
@@ -198,7 +203,11 @@ export function handle(
       const rematch = { ...room.rematch, [you]: true };
       if (!rematch.w || !rematch.b) return { ...room, rematch };
       // Both agreed: swap colors and draft again.
-      return { ...newRoom("w", room.seats.b!), seats: { w: room.seats.b, b: room.seats.w } };
+      return {
+        ...newRoom("w", room.seats.b!),
+        seats: { w: room.seats.b, b: room.seats.w },
+        ...(room.test && { test: true }),
+      };
     }
     default:
       throw new Refused("Unknown request", 400);

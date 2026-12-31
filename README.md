@@ -29,6 +29,8 @@ Import the repo into Vercel with the default settings. For online games, add an 
 
 The in-game feedback button files public GitHub issues labeled `player feedback`. It needs a fine-grained GitHub token, made by the repo's owner for this repo only, with read and write access to Issues and nothing else. Save it in Vercel as `GITHUB_ISSUES_TOKEN`, then redeploy. When the token expires, replace it the same way.
 
+Finished games are kept in the database. To look at them and at each power's win rate, open `/chess2/games` with the key saved in Vercel as `GAMES_KEY`. Any long random text works as the key.
+
 ## Cloudflare
 
 joeis.here/chess2 goes through Cloudflare, on its free plan, before it reaches Vercel. Two things there limit abuse:

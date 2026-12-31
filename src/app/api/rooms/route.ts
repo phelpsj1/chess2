@@ -12,6 +12,7 @@ export async function POST(request: Request) {
     await limitNewGames(store, request);
     const token = newToken();
     const room = newRoom(color, hashToken(token));
+    if (request.headers.has("x-chess2-test")) room.test = true;
     // Saving fails if another game already has this code, so pick a new one.
     for (let i = 0; i < ATTEMPTS; i++) {
       const id = newId();
