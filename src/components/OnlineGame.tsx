@@ -100,7 +100,6 @@ function Stage({ view, busy, send }: StageProps) {
     <GameScreen
       state={state}
       viewer={you}
-      playedAgo={view.playedAgo}
       ended={view.resigned ?? (view.draw.agreed ? "draw" : null)}
       prompt={
         offered && (

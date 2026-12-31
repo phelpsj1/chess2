@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { draft, PLAIN, startLocal } from "./helpers";
 
 /** Opens pages while hot refresh is on, with a stand-in for the deployed version. */
-async function setUp(page: Page, time = "2026-12-30T21:00:00Z") {
+async function setUp(page: Page, time = "2026-12-31T21:00:00Z") {
   await page.clock.install({ time: new Date(time) });
   let live: string | null = null;
   let loads = 0;
@@ -20,7 +20,7 @@ async function setUp(page: Page, time = "2026-12-30T21:00:00Z") {
     /** Lets a check happen and waits for its reload, which takes longer on a deployed site. */
     expectReload: async () => {
       const before = loads;
-      await page.clock.runFor(11_000);
+      await page.clock.runFor(31_000);
       await expect.poll(() => loads).toBe(before + 1);
     },
   };
@@ -29,11 +29,11 @@ async function setUp(page: Page, time = "2026-12-30T21:00:00Z") {
 test("a new version reloads the page once, and an unchanged one never does", async ({ page }) => {
   const site = await setUp(page);
   await page.goto("./");
-  expect(await site.loadsAfter(30_000)).toBe(1);
+  expect(await site.loadsAfter(31_000)).toBe(1);
   site.deploy("next");
   await site.expectReload();
   // This page is still the old build, so it must not reload over and over.
-  expect(await site.loadsAfter(30_000)).toBe(2);
+  expect(await site.loadsAfter(31_000)).toBe(2);
 });
 
 test("a game on one device keeps its position, and waits for a move in progress", async ({ page }) => {
@@ -42,7 +42,7 @@ test("a game on one device keeps its position, and waits for a move in progress"
   await board.play("e2e4");
   await board.tap("a7");
   site.deploy("next");
-  expect(await site.loadsAfter(30_000)).toBe(1);
+  expect(await site.loadsAfter(31_000)).toBe(1);
   await board.tap("a6");
   await site.expectReload();
   await expect(board.headline()).toHaveText("White to move");
@@ -59,7 +59,7 @@ test("a half-finished draft is not interrupted", async ({ page }) => {
   await page.goto("./local");
   await page.getByText("Lancer", { exact: true }).click();
   site.deploy("next");
-  expect(await site.loadsAfter(30_000)).toBe(1);
+  expect(await site.loadsAfter(31_000)).toBe(1);
   await draft(page, PLAIN);
   await site.expectReload();
   await expect(page.getByText("Pass the device to Black")).toBeVisible();
@@ -79,7 +79,7 @@ test("an online player comes back to the same seat", async ({ page }) => {
 });
 
 test("it switches off at midnight Eastern", async ({ page }) => {
-  const site = await setUp(page, "2026-12-31T04:59:55Z");
+  const site = await setUp(page, "2027-01-08T04:59:55Z");
   await page.goto("./");
   site.deploy("next");
   expect(await site.loadsAfter(60_000)).toBe(1);

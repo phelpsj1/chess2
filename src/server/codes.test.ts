@@ -41,7 +41,7 @@ describe("rooms", () => {
   it("still opens a game with an older, longer id", async () => {
     const id = "aB3_xYz-90Qr";
     await store.save(id, newRoom("w", "seat"), 0);
-    const found = await GET(new Request(`http://localhost/api/rooms/${id}`), {
+    const found = await GET(new Request(`http://localhost/api/rooms/${id}?page=2`), {
       params: Promise.resolve({ id }),
     });
     expect(found.status).toBe(200);

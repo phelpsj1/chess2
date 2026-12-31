@@ -10,13 +10,15 @@ interface Props {
   /** How many turns have been played in the position on the board. 0 is the start. */
   at: number;
   onGo: (at: number) => void;
+  /** The last move is still being shown, so playing the moves waits for it. */
+  busy: boolean;
   /** Whether presses on the board draw marks instead of moving pieces. */
   drawing: boolean;
   onDraw: () => void;
 }
 
 /** The list of moves, with buttons to step through them. Looking back never undoes a move. */
-export function MoveHistory({ turns, at, onGo, drawing, onDraw }: Props) {
+export function MoveHistory({ turns, at, onGo, busy, drawing, onDraw }: Props) {
   const [playing, setPlaying] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const atStart = at === 0;
@@ -28,7 +30,7 @@ export function MoveHistory({ turns, at, onGo, drawing, onDraw }: Props) {
   }
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || busy) return;
     const timer = setTimeout(() => {
       if (at + 1 >= turns.length) setPlaying(false);
       if (at < turns.length) onGo(at + 1);

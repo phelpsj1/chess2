@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/basePath";
 import { applyAction, type Color, finishingBlasts, getResult } from "@/game";
-import type { RoomRequest, RoomView } from "@/server/room";
+import { ROOM_PAGE, type RoomRequest, type RoomView } from "@/server/room";
 
 const tokenKey = (id: string) => `chess2:${id}`;
 
@@ -101,7 +101,7 @@ export function useRoom(id: string) {
   /** Fetches the room. False if nothing has changed. */
   const load = useCallback(async (signal?: AbortSignal, wait = false) => {
     const known = signal && current.current?.version;
-    const query = known == null ? "" : `?version=${known}${wait ? "&wait=1" : ""}`;
+    const query = `?page=${ROOM_PAGE}${known == null ? "" : `&version=${known}${wait ? "&wait=1" : ""}`}`;
     const token = localStorage.getItem(tokenKey(id));
     const next = await call<RoomView>(
       `/api/rooms/${encodeURIComponent(id)}${query}`, token, undefined, signal,
@@ -181,7 +181,7 @@ export function useRoom(id: string) {
     const before = current.current;
     // Show the player's own move at once. The server still has the final say.
     if (request.type === "action" && before?.state) {
-      setView({ ...before, state: applyAction(before.state, request.action), playedAgo: 0 });
+      setView({ ...before, state: applyAction(before.state, request.action) });
     }
     try {
       const token = localStorage.getItem(tokenKey(id));

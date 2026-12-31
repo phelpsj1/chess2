@@ -68,10 +68,8 @@ interface Props {
   /** A finished game opened to look through, so nothing announces the result. */
   review?: boolean;
   onAction: (action: Action) => void;
-  /** How long ago the last move was played, if another screen may have shown it first. */
-  playedAgo?: number | null;
-  /** Called when a cut scene starts and ends. */
-  onScene?: (playing: boolean) => void;
+  /** Called when a film of the last move starts and ends. */
+  onFilm?: (playing: boolean) => void;
   /** How the players ended the game themselves, outside the rules engine. */
   ended?: Ended;
   /** Something to answer, shown right under the board on phones. */
@@ -82,7 +80,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, computer, review, onAction, playedAgo, onScene, ended, prompt, next, children }: Props) {
+export function GameScreen({ state, viewer, computer, review, onAction, onFilm, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -116,19 +114,18 @@ export function GameScreen({ state, viewer, computer, review, onAction, playedAg
   const canFinish = finishing && !past && (viewer === "both" || viewer === winner);
   const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
   const [feedbackAsked, setFeedbackAsked] = useState(0);
-  const [inScene, setInScene] = useState(false);
+  const [inFilm, setInFilm] = useState(false);
+  // The server can refuse the last move, or a new game can begin
+  useEffect(() => () => setResultPopup("waiting"), [over]);
   useEffect(() => {
-    if (!over || review || inScene || finishing) return;
+    if (!over || review || inFilm || finishing || resultPopup !== "waiting") return;
     const timer = setTimeout(() => setResultPopup("open"), RESULT_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      setResultPopup("waiting"); // the server refused the last move, or a new game began
-    };
-  }, [over, review, inScene, finishing]);
+    return () => clearTimeout(timer);
+  }, [over, review, inFilm, finishing, resultPopup]);
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
-  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null || inScene);
+  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null || inFilm);
 
   function select(square: Square | null) {
     setSelected(square);
@@ -276,11 +273,11 @@ export function GameScreen({ state, viewer, computer, review, onAction, playedAg
             shown={shown}
             near={near}
             dropped={dropped}
-            live={!past}
-            playedAgo={playedAgo ?? 0}
-            onScene={(playing) => {
-              setInScene(playing);
-              onScene?.(playing);
+            ended={past ? null : (ended ?? null)}
+            onFilm={(playing) => {
+              setInFilm(playing);
+              // Films of old moves are no reason for the computer to wait
+              if (!past || !playing) onFilm?.(playing);
             }}
           />
           {promotions.length > 0 && (
@@ -353,6 +350,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, playedAg
             turns={record.turns}
             at={past ? lookingAt : turnCount}
             onGo={look}
+            busy={inFilm}
             drawing={drawing}
             onDraw={() => {
               select(null);

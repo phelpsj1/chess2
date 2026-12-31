@@ -68,3 +68,8 @@
     animation: none;
   }
 }
+
+/* While a film plays over the board, it draws the pieces itself */
+[data-film] [data-piece] {
+  opacity: 0;
+}
