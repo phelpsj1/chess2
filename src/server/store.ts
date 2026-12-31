@@ -1,3 +1,4 @@
+import type { PackedRecord } from "./records";
 import type { Room } from "./room";
 
 export interface Stored {
@@ -9,8 +10,11 @@ export interface Stored {
 export interface Store {
   get(id: string): Promise<Stored | null>;
   version(id: string): Promise<number | null>;
-  /** Saves only if the stored version is still `expected` (0 for a new room). */
-  save(id: string, room: Room, expected: number): Promise<boolean>;
+  /**
+   * Saves only if the stored version is still `expected` (0 for a new room). `record` is kept in the
+   * same step when this change ended the game.
+   */
+  save(id: string, room: Room, expected: number, record?: PackedRecord | null): Promise<boolean>;
   /**
    * Resolves once the version is no longer `known`, or `signal` aborts, or watching fails.
    * It never rejects, so check the version afterwards.
@@ -18,6 +22,14 @@ export interface Store {
   waitForChange(id: string, known: number, signal: AbortSignal): Promise<void>;
   /** Adds one to a counter and returns the new count. The counter goes away after `seconds`. */
   count(key: string, seconds: number): Promise<number>;
+  /** Keeps a finished game for good. Does nothing if it is already kept or there are `most` games. */
+  keep(record: PackedRecord, most?: number): Promise<void>;
+  /** Some of the kept summaries, and where to go on from. The cursor is "0" at the start and the end. */
+  kept(cursor: string): Promise<{ cursor: string; summaries: string[] }>;
+  /** The packed moves of a kept game. Null if there is no such game. */
+  keptMoves(id: string): Promise<string | null>;
+  /** Some of the rooms, in the same way as `kept`. */
+  roomIds(cursor: string): Promise<{ cursor: string; ids: string[] }>;
 }
 
 /** Unused rooms disappear on their own. Every change restarts the clock. */
@@ -28,7 +40,16 @@ if (redis.call('HGET', KEYS[1], 'version') or '0') ~= ARGV[1] then return 0 end
 redis.call('HSET', KEYS[1], 'version', ARGV[1] + 1, 'room', ARGV[2])
 redis.call('EXPIRE', KEYS[1], ARGV[3])
 redis.call('PUBLISH', KEYS[1], 'changed')
+if ARGV[4] then
+  local a = redis.pcall('HSET', KEYS[2], ARGV[4], ARGV[5])
+  local b = redis.pcall('HSET', KEYS[3], ARGV[4], ARGV[6])
+  if type(a) == 'table' or type(b) == 'table' then return 2 end
+end
 return 1`;
+
+/** Finished games, kept for good: summaries and moves by the game's record id. */
+const GAMES = "games";
+const MOVES = "game-moves";
 
 /** Talks to Upstash Redis over its REST API, which takes one command as a JSON array. */
 export function redisStore(url: string, token: string): Store {
@@ -55,9 +76,16 @@ export function redisStore(url: string, token: string): Store {
       const version = await command<string | null>("HGET", key(id), "version");
       return version === null ? null : Number(version);
     },
-    async save(id, room, expected) {
+    async save(id, room, expected, record) {
       const args = [expected, JSON.stringify(room), LIFETIME_SECONDS];
-      return (await command<number>("EVAL", SAVE_IF_UNCHANGED, 1, key(id), ...args)) === 1;
+      const saved = record
+        ? await command<number>(
+            "EVAL", SAVE_IF_UNCHANGED, 3, key(id), GAMES, MOVES, ...args, record.id, record.summary, record.moves,
+          )
+        : await command<number>("EVAL", SAVE_IF_UNCHANGED, 1, key(id), ...args);
+      // The players' game matters more than its record.
+      if (saved === 2) console.error("A finished game could not be kept");
+      return saved > 0;
     },
     async waitForChange(id, known, signal) {
       const done = new AbortController();
@@ -97,6 +125,23 @@ export function redisStore(url: string, token: string): Store {
       if (count === 1) await command("EXPIRE", key, seconds);
       return count;
     },
+    async keep(record, most) {
+      if (most !== undefined && (await command<number>("HLEN", GAMES)) >= most) return;
+      // Moves first, so a summary never lacks them.
+      await command("HSETNX", MOVES, record.id, record.moves);
+      await command("HSETNX", GAMES, record.id, record.summary);
+    },
+    async kept(from) {
+      const [cursor, found] = await command<[string, string[]]>("HSCAN", GAMES, from, "COUNT", 1000);
+      return { cursor: String(cursor), summaries: found.filter((_, i) => i % 2 === 1) };
+    },
+    async keptMoves(id) {
+      return command<string | null>("HGET", MOVES, id);
+    },
+    async roomIds(from) {
+      const [cursor, keys] = await command<[string, string[]]>("SCAN", from, "MATCH", key("*"), "COUNT", 500);
+      return { cursor: String(cursor), ids: keys.map((name) => name.slice(key("").length)) };
+    },
   };
 }
 
@@ -104,6 +149,7 @@ export function redisStore(url: string, token: string): Store {
 export function memoryStore(): Store {
   const rooms = new Map<string, { json: string; version: number }>();
   const counts = new Map<string, number>();
+  const games = new Map<string, PackedRecord>();
   const saves = new EventTarget();
   return {
     async get(id) {
@@ -113,9 +159,10 @@ export function memoryStore(): Store {
     async version(id) {
       return rooms.get(id)?.version ?? null;
     },
-    async save(id, room, expected) {
+    async save(id, room, expected, record) {
       if ((rooms.get(id)?.version ?? 0) !== expected) return false;
       rooms.set(id, { json: JSON.stringify(room), version: expected + 1 });
+      if (record) games.set(record.id, record);
       saves.dispatchEvent(new Event(id));
       return true;
     },
@@ -135,6 +182,18 @@ export function memoryStore(): Store {
       const count = (counts.get(key) ?? 0) + 1;
       counts.set(key, count);
       return count;
+    },
+    async keep(record, most = Infinity) {
+      if (games.size < most && !games.has(record.id)) games.set(record.id, record);
+    },
+    async kept() {
+      return { cursor: "0", summaries: [...games.values()].map(({ summary }) => summary) };
+    },
+    async keptMoves(id) {
+      return games.get(id)?.moves ?? null;
+    },
+    async roomIds() {
+      return { cursor: "0", ids: [...rooms.keys()] };
     },
   };
 }

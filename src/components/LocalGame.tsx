@@ -8,6 +8,7 @@ import { GameScreen } from "./GameScreen";
 import { useKeepOverRefresh } from "./hotRefresh";
 import { COLOR_NAME } from "./labels";
 import { ConfirmPopup } from "./Popup";
+import { useReport } from "./useReport";
 
 type Phase =
   | { name: "draft"; color: "w" }
@@ -20,6 +21,10 @@ export function LocalGame() {
   const [phase, setPhase] = useState<Phase>({ name: "draft", color: "w" });
   useKeepOverRefresh("chess2:local", phase, setPhase);
   const [leaving, setLeaving] = useState(false);
+
+  const drawn = phase.name === "game" && phase.draw === "agreed";
+  const done = phase.name === "game" && (drawn || getResult(phase.state).status !== "playing") ? phase.state : null;
+  useReport(done && { source: "device", drafts: done.drafts, log: done.log, ended: drawn ? "draw" : null });
 
   switch (phase.name) {
     case "draft":

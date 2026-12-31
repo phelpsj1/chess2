@@ -75,7 +75,7 @@ export function Home() {
         <Link className="btn" href="/local">Two players, one device</Link>
       </div>
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
-      <p className="mt-3 text-sm text-muted">Free, with no sign-up.</p>
+      <p className="mt-3 text-sm text-muted">Free, with no sign-up. We keep finished games, without names, to balance the powers.</p>
 
       <section className="mt-10 border-t border-line pt-6">
         <h2 className="text-xl font-semibold tracking-tight">How it works</h2>

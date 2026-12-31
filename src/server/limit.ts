@@ -25,6 +25,10 @@ export const GAMES_PER_DAY_FOR_ALL = 150;
 export const FEEDBACK_PER_HOUR = 20;
 export const FEEDBACK_PER_DAY = 200;
 
+/** Guesses. The daily one keeps made-up games from using up the free database. */
+export const REPORTS_PER_HOUR = 60;
+export const REPORTS_PER_DAY = 300;
+
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
 
@@ -96,5 +100,14 @@ export async function limitFeedback(store: Store, request: Request, now = Date.n
   const day = Math.floor(now / 1000 / DAY_SECONDS);
   if ((await store.count(`feedback-all:${day}`, DAY_SECONDS)) > FEEDBACK_PER_DAY) {
     throw new Refused("We’ve had a lot of feedback today. Please try again tomorrow", 429);
+  }
+}
+
+/** For finished games sent by a browser. */
+export async function limitReports(store: Store, request: Request, now = Date.now()): Promise<void> {
+  await limit(store, request, now, { key: "reports", perHour: REPORTS_PER_HOUR, name: "finished games" });
+  const day = Math.floor(now / 1000 / DAY_SECONDS);
+  if ((await store.count(`reports-all:${day}`, DAY_SECONDS)) > REPORTS_PER_DAY) {
+    throw new Refused("Enough games have been kept today", 429);
   }
 }
