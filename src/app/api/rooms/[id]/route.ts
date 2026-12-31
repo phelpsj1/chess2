@@ -1,5 +1,6 @@
 import { hashToken, newToken, readBody, respond, seatFrom } from "@/server/http";
-import { handle, Refused, type RoomRequest, viewFor } from "@/server/room";
+import { recordOfRoom } from "@/server/records";
+import { handle, isOver, Refused, type RoomRequest, viewFor } from "@/server/room";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -48,7 +49,8 @@ export async function POST(request: Request, { params }: Context) {
       const found = await store.get(id);
       if (!found) throw missing();
       const next = handle(found.room, found.version, seat, body);
-      if (next === found.room || (await store.save(id, next, found.version))) {
+      const record = isOver(next) && !isOver(found.room) ? recordOfRoom(id, next, Date.now()) : null;
+      if (next === found.room || (await store.save(id, next, found.version, record))) {
         const version = next === found.room ? found.version : found.version + 1;
         return Response.json({ view: viewFor(next, version, seat), token });
       }

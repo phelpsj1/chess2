@@ -8,6 +8,7 @@ import { DraftPicker, Reveal } from "./DraftScreen";
 import { GameScreen } from "./GameScreen";
 import { useKeepOverRefresh } from "./hotRefresh";
 import { ConfirmPopup } from "./Popup";
+import { useReport } from "./useReport";
 
 interface Game {
   /** The player's color. The computer has the other. */
@@ -23,7 +24,7 @@ const start = (you: Color): Game => ({ you, drafts: null, state: null, resigned:
 /** Leaves the checkmate on show before the computer blows up the king. */
 const FINISH_AFTER_MS = 1_500;
 
-/** A game against the computer, which runs in this browser and never touches the server. */
+/** A game against the computer, which runs in this browser. The server only hears of it once it is over. */
 export function ComputerGame({ color }: { color: Color }) {
   const [game, setGame] = useState(() => start(color));
   useKeepOverRefresh("chess2:computer", game, setGame);
@@ -31,6 +32,10 @@ export function ComputerGame({ color }: { color: Color }) {
   const [inScene, setInScene] = useState(false);
   const { you, drafts, state, resigned } = game;
   const over = state !== null && (resigned || getResult(state).status !== "playing");
+
+  useReport(over ? {
+    source: "computer", drafts: state.drafts, log: state.log, player: you, ended: resigned ? you : null,
+  } : null);
 
   const play = (action: Action) =>
     setGame((current) => ({ ...current, state: applyAction(current.state!, action) }));
