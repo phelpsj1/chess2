@@ -173,8 +173,17 @@ test("a screen that hears of the blast late joins the cut scene partway @timing"
   expect(Math.abs(late.ended[0] - first.ended[0])).toBeLessThan(400);
 });
 
+/** Keeps a scene up until something ends it. On a slow computer it could otherwise be over before the test acts. */
+const holdScene = (page: Page) =>
+  page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = ((run: () => void, wait = 0) =>
+      real(run, wait > 1_000 && wait < 4_000 ? 60_000 : wait)) as typeof setTimeout;
+  });
+
 test("a newer move ends the cut scene, so it never holds up the game", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
+  await Promise.all([white, black].map(({ page }) => holdScene(page)));
   await blast(white);
   await scene(black.page).click({ position: { x: 5, y: 5 } });
   await black.play("h7h6");
@@ -197,12 +206,7 @@ test("a screen that hears of the blast too late to join plays all of it @timing"
 test("a press skips the cut scene while drawing, and draws nothing", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   await black.press("Mark the board");
-  // Keeps the scene up until it is pressed. On a slow computer the press could otherwise come after it.
-  await black.page.evaluate(() => {
-    const real = window.setTimeout;
-    window.setTimeout = ((run: () => void, wait = 0) =>
-      real(run, wait > 1_000 && wait < 4_000 ? 60_000 : wait)) as typeof setTimeout;
-  });
+  await holdScene(black.page);
   await blast(white);
   await expect(scene(black.page)).toBeVisible();
   const box = (await black.tile("d5").boundingBox())!;
@@ -236,8 +240,10 @@ test("online, the loser sees the king blown up too", async ({ browser }) => {
   await expect(black.page.getByText("White can now blow up the king.")).toBeVisible();
   await expect(black.page.getByRole("button", { name: "Blast f7" })).toHaveCount(0);
   await expect(black.page.getByRole("button", { name: "Rematch with colors swapped" })).toBeVisible();
+  const pages = [white.page, black.page, watcher.page];
+  await Promise.all(pages.map(recordScenes)); // a slow computer may only look once the scene is over
   await white.press("Blast f7");
-  await Promise.all([white, black, watcher].map(({ page }) => expect(scene(page)).toBeVisible()));
+  await Promise.all(pages.map((page) => expect.poll(async () => (await scenes(page)).started.length).toBe(1)));
   await expect(white.popup("You won!")).toBeVisible();
   await expect(black.popup("You lost")).toBeVisible();
   await black.expectEmpty("e8");
