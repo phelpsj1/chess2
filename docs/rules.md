@@ -25,9 +25,10 @@ How to read this file:
 ### Bastion
 - Rule: May move one tile diagonally. Cannot capture this way.
 
-### Stonewall
-- Rule: May flip the rook upside down. It can no longer move or be taken.
-- Ruling: Flipping uses the turn and is permanent. A flipped rook blocks movement, attacks nothing and cannot castle. Nothing the opponent does can remove it, including blasts. Its owner can still sacrifice it to Trickster.
+### Vaulter
+- Rule: May jump over one friendly piece. Cannot capture this way.
+- Ruling: It otherwise moves and captures like a normal rook. After the jump it may land on any empty tile beyond that piece, up to the next piece on the line. The jumped piece may be any distance away and may be the king.
+- Ruling: It cannot jump enemy pieces, or two pieces in one move. A jump attacks nothing, so it gives no check.
 
 ### Garrison
 - Rule: Upon taking a non-pawn piece, if you have a dead pawn, revive it at the rook's original tile.
@@ -63,7 +64,7 @@ How to read this file:
 
 ### Zealot
 - Rule: Upon hitting the side of the board, may continue in a perpendicular direction, but must move as many tiles as possible.
-- Ruling: The bounce is optional, with one bounce per move and none out of a corner. If you bounce, the bishop must travel until it captures the first enemy in its path, stops before a friendly or flipped piece, or reaches another edge.
+- Ruling: The bounce is optional, with one bounce per move and none out of a corner. If you bounce, the bishop must travel until it captures the first enemy in its path, stops before a friendly piece, or reaches another edge.
 
 ## Queen
 
@@ -81,23 +82,27 @@ How to read this file:
 ## Shared rulings
 
 - **First step:** The long first step (2 tiles, or up to 3 for Lancer) is only for original pawns that have never moved. Pawns created by Scion or revived by Garrison or Saint never get it.
-- **Blasts:** Radius is a square area, so radius 1 is the 8 surrounding tiles and radius 2 is up to 24. Blasts destroy pieces of both colors, including kings. Flipped rooks are the only pieces that survive. Destroyed pieces do not trigger their own powers.
+- **Blasts:** Radius is a square area, so radius 1 is the 8 surrounding tiles and radius 2 is up to 24. Blasts destroy pieces of both colors, including kings. Destroyed pieces do not trigger their own powers.
 - **Blasts and kings:** An enemy king inside the blast radius of a Reaper or Regent is in check, because the next move could destroy it. A king cannot move into, castle through or stay in that radius. You cannot set off a blast that would destroy your own king, and a blast you cannot legally set off for that reason does not give check. A pin is not such a reason: a Reaper or Regent still gives check if its blast would only expose your king to another piece.
 - **Dead pieces:** Captured, blasted and sacrificed pieces all count as dead. A pawn that promoted is not a dead pawn.
 - **Check:** Every way of capturing by moving counts as an attack, including Zealot bounces. Blast radius counts too, as described above. Non-capturing moves, such as Outrider second jumps, do not.
 - **King safety:** No action may leave your own king in check, including blasts, sacrifices and revives.
-- **Checkmate and stalemate:** Declared only when no legal action of any kind exists, including flips, sacrifices and revives.
+- **Checkmate and stalemate:** Declared only when no legal action of any kind exists, including sacrifices and revives.
 - **Finishing blast:** When a Reaper or Regent helps give the checkmate, the game is won at once, but the winner may still set it off to destroy the king. This is only for show: the result does not change, and the losing side gets no more moves.
-- **Castling:** Allowed with any rook variant under normal rules, unless the rook is flipped or was revived.
+- **Castling:** Allowed with any rook variant under normal rules, unless the rook was revived.
 - **Promotion:** To your drafted variant of queen, rook, bishop or knight.
 - **Draft:** Both players pick in secret, then picks are revealed together. Both may pick the same variants.
-- **Draws:** Threefold repetition and the 50-move rule apply. Any flip, sacrifice or revive resets the 50-move count. Both draws are automatic. There is no automatic draw for having too few pieces to mate.
+- **Draws:** Threefold repetition and the 50-move rule apply. Any sacrifice or revive resets the 50-move count. Both draws are automatic. There is no automatic draw for having too few pieces to mate.
 - **Draw offers:** Either player may offer a draw at any time, and the game is drawn if the opponent accepts. An offer stands until the opponent declines it or plays a move. A player who has offered must play a move before offering again.
-- **Repetition:** Positions match only if the board, turn, castling rights, en passant, flipped rooks, unmoved pawns, dead pieces and any available revive all match.
+- **Repetition:** Positions match only if the board, turn, castling rights, en passant, unmoved pawns, dead pieces and any available revive all match.
+
+## Retired powers
+
+- **Stonewall (rook), until 2026-12-31:** Could spend a turn to flip upside down for good. A flipped rook blocks movement, attacks nothing, cannot move, castle or be taken, and survives every blast. Its owner can still sacrifice it to Trickster. It can no longer be drafted, but games begun with it keep these rules, and flips and flipped rooks count for repetition, the 50-move rule and stalemate there.
 
 ## Watch in playtesting
 
 - Ambusher can take defended pieces and leave safely. It has to stay after taking a pawn. For a short time on 2026-12-31 it could not take pawns at all. If it dominates, make returning home cost the next turn.
 - Scion can promote by capturing and leave another pawn one step from promotion.
-- Flipped Stonewalls are permanent walls the opponent can never remove. Watch for kings hiding behind them and for drawn games.
+- Vaulter can bring its rooks out on the first move, over its own pawns. Watch whether that makes it stronger than Bastion.
 - Regent checks any king within 2 tiles, and that check cannot be blocked. If it dominates, cut the radius to 1 or stop blasts from giving check.

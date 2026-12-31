@@ -440,7 +440,7 @@ function describe(state: GameState, action: Action): { label: string; warning: s
     case "blast":
       return {
         label: `Blast ${toName(action.from)}`,
-        warning: "Destroys this piece and everything on the marked tiles, except flipped rooks.",
+        warning: `Destroys this piece and everything on the marked tiles${state.board.some((p) => p?.flipped) ? ", except flipped rooks" : ""}.`,
       };
     case "revive": {
       const piece = PIECE_NAME[state.lastCapture!.type];

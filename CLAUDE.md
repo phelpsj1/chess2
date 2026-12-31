@@ -12,6 +12,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 - `src/components/` is the UI, using react-chessboard. It never decides legality. It only shows what the engine returns.
 - The whole app is served under `/chess2`, set in `src/basePath.ts`. Next.js adds it to links and pages, but `fetch` calls must add it themselves.
 - `src/components/hotRefresh.ts` reloads open pages after a deploy, until the date set there. Call `useHoldRefresh` for anything a reload would lose.
+- To drop a power, mark it `retired` instead of deleting it, so live and saved games keep working.
 - `src/components/skins.ts` draws each power's look, in white and black. A new or renamed power needs one there, and a test checks that none is missing.
 - `src/app/opengraph-image.png` is the picture shown when a link is shared, and `icon.svg` and `apple-icon.png` are the tab icons. They are drawn from the skins, so redo them if those change.
 - `src/server/` handles rooms and Redis (multiplayer phase only).
@@ -26,7 +27,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 A turn is one action. Follow-ups are fields on that action, so a turn never sits half finished:
 
 - `move`: from, to, optional promotion, optional `returnHome` (Ambusher), optional `then` (Outrider)
-- `flip`: Stonewall
+- `flip`: Stonewall, which is retired: it cannot be drafted, but games begun with it still play
 - `blast`: Reaper, Regent
 - `swapSacrifice`: Trickster
 - `revive`: Saint
@@ -34,7 +35,7 @@ A turn is one action. Follow-ups are fields on that action, so a turn never sits
 
 State must track: board, turn, drafts, dead pieces per side, the piece captured on the last turn, castling rights, last move, the log of every action, pending choice, position history and the 50-move count.
 
-Attack detection is separate from move generation. Bastion, Pastor and Outrider have moves that cannot capture, while Zealot can attack tiles around a corner.
+Attack detection is separate from move generation. Bastion, Vaulter, Pastor and Outrider have moves that cannot capture, while Zealot can attack tiles around a corner.
 
 Blast radius counts as an attack on the enemy king: 1 tile around a Reaper, 2 around a Regent. It ignores blockers. It does not count when that blast would also destroy the attacker's own king. Flipped rooks survive every blast.
 

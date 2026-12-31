@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
-import { type Action, applyAction, type Color, type GameState, getResult, newGame } from "@/game";
+import { type Action, allPowers, applyAction, type Color, type GameState, getResult, newGame } from "@/game";
 import { RULES_VERSION } from "@/game/rulesVersion";
 import { findLegal, isOver, readDraft, Refused, type Room } from "./room";
 
@@ -96,7 +96,7 @@ export function recordOfReport(body: Record<string, unknown>, at: number): Packe
   if (!Array.isArray(log) || log.length > MAX_ACTIONS) throw bad();
   const drafts = (body.drafts ?? {}) as Record<Color, unknown>;
 
-  let state = newGame({ w: readDraft(drafts.w), b: readDraft(drafts.b) });
+  let state = newGame({ w: readDraft(drafts.w, allPowers), b: readDraft(drafts.b, allPowers) });
   for (const given of log) {
     if (getResult(state).status !== "playing") break; // only a finishing blast can follow
     const action = findLegal(state, given);

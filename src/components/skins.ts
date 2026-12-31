@@ -91,6 +91,13 @@ const designs: Record<string, Draw> = {
     c.P("M12.5,17L6,8.5L11.5,5.5L15.5,11H19.5V8H25.5V11H29.5L33.5,5.5L39,8.5L32.5,17Z") +
     c.seam("M13,32H32M14.5,17H30.5") + c.L("M22.5,20.5L26,24.5L22.5,28.5L19,24.5Z"),
 
+  /** A rook on a coiled spring. */
+  vaulter: (c) =>
+    c.P("M10,39.5V36H35V39.5Z") +
+    c.T("M14,34L31,29.5L14,25L31,20.5", 1.6) + c.seam("M14,34L31,29.5L14,25L31,20.5", 1.4) +
+    c.P("M11.5,21V17H33.5V21Z") + c.P("M9.5,17V5.5H14.5V9H20V5.5H25V9H30.5V5.5H35.5V17Z") +
+    c.L("M10.5,13H34.5") + c.seam("M11.5,17H33.5"),
+
   /** A squat brick wall as wide as the tile, with heavy battlements. */
   stonewall: (c) =>
     c.P("M7.5,34V8.5H14.5V15H19V8.5H26V15H30.5V8.5H37.5V34Z") + c.P("M5,39V34H40V39Z") +

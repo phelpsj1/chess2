@@ -101,12 +101,15 @@ export function viewFor(room: Room, version: number, seat: string | null, now = 
   };
 }
 
-/** Checks picks from a client and drops anything unexpected. `basic` is not draftable. */
-export function readDraft(picks: unknown): Draft {
+/**
+ * Checks picks from a client and drops anything unexpected. `basic` is not draftable.
+ * Pass `allPowers` for a game that was already played, which may have a power retired since.
+ */
+export function readDraft(picks: unknown, allowed: (type: DraftType) => string[] = draftOptions): Draft {
   const given = (picks ?? {}) as Record<string, unknown>;
   const entries = TYPES.map((type) => {
     const id = given[type];
-    if (!(draftOptions(type) as unknown[]).includes(id)) throw new Refused("Invalid draft", 400);
+    if (!(allowed(type) as unknown[]).includes(id)) throw new Refused("Invalid draft", 400);
     return [type, id];
   });
   return Object.fromEntries(entries) as Draft;
