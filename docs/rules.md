@@ -37,6 +37,8 @@ How to read this file:
 
 ### Ambusher
 - Rule: After capturing, may move back to the original tile without costing a move.
+- Rule: Cannot capture pawns, whether or not it moves back.
+- Ruling: Every pawn counts, whichever variant it is. A pawn that has promoted is no longer a pawn, so it can be captured.
 - Ruling: Decided as part of the same turn. Your king must be safe both after the capture and after the return, so a pinned Ambusher cannot capture and jump back.
 
 ### Outrider
@@ -95,7 +97,7 @@ How to read this file:
 
 ## Watch in playtesting
 
-- Ambusher can take defended pieces and leave safely. If it dominates, make returning home cost the next turn.
+- Ambusher can take defended pieces and leave safely. It can no longer take pawns, which Joe is trying out as a first nerf. If it dominates, make returning home cost the next turn.
 - Scion can promote by capturing and leave another pawn one step from promotion.
 - Flipped Stonewalls are permanent walls the opponent can never remove. Watch for kings hiding behind them and for drawn games.
 - Regent checks any king within 2 tiles, and that check cannot be blocked. If it dominates, cut the radius to 1 or stop blasts from giving check.

@@ -34,6 +34,8 @@ It also prints how each power scored. That is the computer playing itself, not p
 | --- | --- | --- |
 | Valkyrie 65, Bastion 59, Scion 58 | Saint 53, Ambusher 52, Garrison 52, Regent 52, Rogue 51, Outrider 50, Pastor 49, Zealot 48, Reaper 48 | Lancer 42, Stonewall 39, Trickster 32 |
 
+Ambusher's number is from before it was stopped from capturing pawns.
+
 Some of this is how the computer plays: it does not plan around walls or sacrifices the way a person might.
 
 ## Next

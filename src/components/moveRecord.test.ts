@@ -31,8 +31,8 @@ describe("move text", () => {
   });
 
   it("writes the powers", () => {
-    const ambush = play(game({ n: "ambusher" }), "g1f3", "e7e5");
-    expect(moves(act(ambush, move("f3", "e5", { returnHome: true }))).at(-1)).toBe("nxe5 and back");
+    const ambush = play(game({ n: "ambusher" }), "g1f3", "b8c6", "f3e5", "a7a6");
+    expect(moves(act(ambush, move("e5", "c6", { returnHome: true }))).at(-1)).toBe("nxc6 and back");
     expect(moves(act(game({ n: "outrider" }), move("g1", "f3", { then: sq("e5") })))).toEqual(["ne5"]);
     expect(moves(act(game({ r: "stonewall" }), { type: "flip", from: sq("h1") }))).toEqual(["rh1 flips"]);
     const swap = act(game({ q: "trickster" }), { type: "swapSacrifice", from: sq("d1"), to: sq("h2") });
@@ -67,6 +67,13 @@ describe("replay", () => {
     const start = play(game({ n: "outrider" }), "a2a3", "e7e5");
     const old = play(applyAction(start, move("g1", "f3", { then: sq("e5") })), "a7a6");
     expect(moves(old)).toEqual(["a3", "e5", "nxe5", "a6"]);
+    expect(moveRecord(old)!.turns.at(-1)!.state).toEqual(old);
+  });
+
+  it.each([{}, { returnHome: true as const }])("still replays an Ambusher's pawn capture from before that was banned", (how) => {
+    const start = play(game({ n: "ambusher" }), "g1f3", "e7e5");
+    const old = play(applyAction(start, move("f3", "e5", how)), "a7a6");
+    expect(moves(old)).toEqual(["nf3", "e5", how.returnHome ? "nxe5 and back" : "nxe5", "a6"]);
     expect(moveRecord(old)!.turns.at(-1)!.state).toEqual(old);
   });
 

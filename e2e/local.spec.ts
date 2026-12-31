@@ -191,13 +191,16 @@ test.describe("rook powers", () => {
 test.describe("knight powers", () => {
   test("Ambusher captures and returns, or stays", async ({ page }) => {
     const board = await startLocal(page);
-    await board.play("g1f3", "e7e5");
-    await board.tap("f3");
+    await board.play("g1f3", "b8c6", "f3e5", "a7a6");
+    // It cannot capture pawns.
+    await board.expectRefused("e5", "d7");
+    await board.expectPiece("d7", "bP");
     await board.tap("e5");
-    await expect(page.getByRole("button", { name: "Capture and stay on e5" })).toBeVisible();
-    await board.press("Capture and return to f3");
-    await board.expectPiece("f3", "wN");
-    await board.expectEmpty("e5");
+    await board.tap("c6");
+    await expect(page.getByRole("button", { name: "Capture and stay on c6" })).toBeVisible();
+    await board.press("Capture and return to e5");
+    await board.expectPiece("e5", "wN");
+    await board.expectEmpty("c6");
     await expect(board.headline()).toHaveText("Black to move");
   });
   test("Outrider jumps twice @phone", async ({ page }) => {
@@ -302,11 +305,11 @@ test.describe("move history", () => {
   test("steps back and forward without changing the game @phone", async ({ page }) => {
     const board = await startLocal(page);
     await expect(page.getByRole("button", { name: "Back one move" })).toBeDisabled();
-    await board.play("g1f3", "e7e5");
-    await board.tap("f3");
+    await board.play("g1f3", "b8c6", "f3e5");
+    await board.tap("c6");
     await board.tap("e5");
     await board.press("Capture and stay on e5");
-    await expect(page.getByTestId("moves").getByRole("button")).toHaveText(["f3", "e5", "xe5"]);
+    await expect(page.getByTestId("moves").getByRole("button")).toHaveText(["f3", "c6", "e5", "xe5"]);
     await expect(current(page)).toHaveText("xe5");
 
     // The button stays under the pointer, so it can be clicked repeatedly.
@@ -316,9 +319,9 @@ test.describe("move history", () => {
     await back.click();
     await expect(current(page)).toHaveText("e5");
     expect(await offset()).toBe(before);
-    await board.expectPiece("f3", "wN");
-    await board.expectPiece("e5", "bP");
-    await expect(page.getByText("Black’s dead:").locator("..")).toContainText("none");
+    await board.expectPiece("c6", "bN");
+    await board.expectPiece("e5", "wN");
+    await expect(page.getByText("White’s dead:").locator("..")).toContainText("none");
     // Pieces cannot be moved while looking back.
     await board.expectRefused("d2", "d4");
 
@@ -328,14 +331,14 @@ test.describe("move history", () => {
     await board.press("Forward one move");
     await board.expectPiece("f3", "wN");
     await board.press("Go to the latest move");
-    await board.expectPiece("e5", "wN");
+    await board.expectPiece("e5", "bN");
     await expect(page.getByRole("button", { name: "Forward one move" })).toBeDisabled();
 
     await board.press("White: knight f3");
-    await board.expectPiece("e7", "bP");
+    await board.expectPiece("b8", "bN");
     await board.press("Back to the game");
-    await board.play("a7a6");
-    await expect(current(page)).toHaveText("a6");
+    await board.play("a2a3");
+    await expect(current(page)).toHaveText("a3");
   });
 
   test("follows the arrow keys and plays through by itself", async ({ page }) => {
