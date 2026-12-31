@@ -38,28 +38,30 @@ describe("Ambusher", () => {
     expect(isLegal(checker, home("c4", "e5"))).toBe(true);
   });
 
-  it.each(["scion", "lancer", "rogue"] as const)("cannot capture a %s pawn, returning or not", (p) => {
+  it.each(["scion", "lancer", "rogue"] as const)("may capture a %s pawn, but not return from it", (p) => {
     const state = fromFen("7k/8/8/3p4/8/4N3/8/K7 w - - 0 1", { w: { n: "ambusher" }, b: { p } });
-    expect(isLegal(state, move("e3", "d5"))).toBe(false);
     expect(isLegal(state, home("e3", "d5"))).toBe(false);
-    expect(targets(state, "e3")).toEqual(["c2", "c4", "d1", "f1", "f5", "g2", "g4"]);
+    const next = act(state, move("e3", "d5"));
+    expect(at(next, "d5")?.type).toBe("n");
+    expect(at(next, "e3")).toBeNull();
+    expect(next.dead.b).toEqual(["p"]);
   });
 
-  it("can capture a pawn that has promoted", () => {
+  it("can return from capturing a pawn that has promoted", () => {
     const state = fromFen("7k/8/8/8/8/1N6/3p4/K7 b - - 0 1", drafts);
     const promoted = act(state, move("d2", "d1", { promotion: "q" }));
     const next = play(promoted, "a1a2", "d1d2");
     expect(isLegal(next, home("b3", "d2"))).toBe(true);
   });
 
-  it("cannot stop a check by capturing the pawn that gives it", () => {
-    const pawn = "7k/8/8/8/8/1N6/3p4/4K3 w - - 0 1";
-    expect(isInCheck(fromFen(pawn, drafts), "w")).toBe(true);
-    expect(isLegal(fromFen(pawn, drafts), move("b3", "d2"))).toBe(false);
-    expect(isLegal(fromFen(pawn), move("b3", "d2"))).toBe(true);
+  it("can stop a check by capturing the pawn that gives it", () => {
+    const state = fromFen("7k/8/8/8/8/1N6/3p4/4K3 w - - 0 1", drafts);
+    expect(isInCheck(state, "w")).toBe(true);
+    expect(isLegal(state, move("b3", "d2"))).toBe(true);
+    expect(isLegal(state, home("b3", "d2"))).toBe(false);
   });
 
-  it("still guards a pawn's tile, so a king cannot capture there", () => {
+  it("guards a pawn's tile, so a king cannot capture there", () => {
     const state = fromFen("8/8/3k4/3P4/8/4N3/8/K7 b - - 0 1", drafts);
     expect(isLegal(state, move("d6", "d5"))).toBe(false);
   });

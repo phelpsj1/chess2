@@ -192,9 +192,6 @@ test.describe("knight powers", () => {
   test("Ambusher captures and returns, or stays", async ({ page }) => {
     const board = await startLocal(page);
     await board.play("g1f3", "b8c6", "f3e5", "a7a6");
-    // It cannot capture pawns.
-    await board.expectRefused("e5", "d7");
-    await board.expectPiece("d7", "bP");
     await board.tap("e5");
     await board.tap("c6");
     await expect(page.getByRole("button", { name: "Capture and stay on c6" })).toBeVisible();
@@ -202,6 +199,10 @@ test.describe("knight powers", () => {
     await board.expectPiece("e5", "wN");
     await board.expectEmpty("c6");
     await expect(board.headline()).toHaveText("Black to move");
+    // It must stay after capturing a pawn, so there is nothing to choose.
+    await board.play("a6a5", "e5d7");
+    await board.expectPiece("d7", "wN");
+    await board.expectEmpty("e5");
   });
   test("Outrider jumps twice @phone", async ({ page }) => {
     const board = await startLocal(page, army({ n: "Outrider" }));

@@ -70,7 +70,7 @@ describe("replay", () => {
     expect(moveRecord(old)!.turns.at(-1)!.state).toEqual(old);
   });
 
-  it.each([{}, { returnHome: true as const }])("still replays an Ambusher's pawn capture from before that was banned", (how) => {
+  it.each([{}, { returnHome: true as const }])("still replays an Ambusher's pawn capture, and its return from before that was banned", (how) => {
     const start = play(game({ n: "ambusher" }), "g1f3", "e7e5");
     const old = play(applyAction(start, move("f3", "e5", how)), "a7a6");
     expect(moves(old)).toEqual(["nf3", "e5", how.returnHome ? "nxe5 and back" : "nxe5", "a6"]);
