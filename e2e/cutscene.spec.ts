@@ -261,11 +261,11 @@ for (const [who, you] of [["the computer", "b"], ["the player", "w"]] as const) 
       JSON.stringify({ you, drafts: state.drafts, state, resigned: false }),
     );
     await page.goto(`./computer/${you === "w" ? "white" : "black"}`);
+    await recordScenes(page); // a slow computer may only look once the scene is over
     const board = new Board(page);
     await expect(board.headline()).toHaveText("Checkmate. White wins");
     if (you === "w") await board.press("Blast f7");
-    await expect(scene(page)).toBeVisible();
-    await expect(scene(page)).toHaveCount(0);
+    await expect.poll(async () => (await scenes(page)).ended.length, { timeout: 15_000 }).toBe(1);
     await expect(board.popup(you === "w" ? "You won!" : "You lost")).toBeVisible();
     await board.expectEmpty("e8");
   });
