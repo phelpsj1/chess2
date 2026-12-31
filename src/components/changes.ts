@@ -20,7 +20,13 @@ export const CHANGELOG: ChangeDay[] = [
   {
     date: "2026-12-31",
     changes: [
+      { kind: "New", text: "Powers, captures and the end of a game have ink animations on the board. They also play when you step forward through old moves." },
       { kind: "New", text: "This page, which lists what has changed in the game." },
+      {
+        kind: "Rules",
+        rulesVersion: 4,
+        text: "Vaulter replaces Stonewall as a rook power. It can jump over one friendly piece, but it can’t capture with that jump. Games begun with Stonewall keep it.",
+      },
       {
         kind: "Rules",
         rulesVersion: 3,
@@ -37,7 +43,7 @@ export const CHANGELOG: ChangeDay[] = [
       { kind: "New", text: "Play against the computer. Later the same day, it learned to think further ahead." },
       { kind: "New", text: "Every power has its own piece art, so you can tell them apart on the board." },
       { kind: "New", text: "Each power has a moving example, on the draft screen and on the page of all powers." },
-      { kind: "New", text: "A Reaper’s blast plays a manga-style scene. You can skip it." },
+      { kind: "New", text: "A Reaper’s blast plays a full-screen manga scene. Animations on the board replaced it the next day." },
       { kind: "New", text: "Pieces slide when they move, and powers have their own animations." },
       { kind: "New", text: "A move list, with arrows to look back through the game." },
       { kind: "New", text: "Draw arrows and mark tiles with the right mouse button or the pencil button. Only you can see them." },
