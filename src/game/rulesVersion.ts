@@ -4,5 +4,6 @@
  *
  * 1. The rules when games were first kept. A few games from before 2026-12-31 let an Outrider capture
  *    on its second jump.
+ * 2. From 2026-12-31, an Ambusher cannot capture pawns.
  */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
