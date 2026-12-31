@@ -178,7 +178,7 @@ function Overview({ games, onOpen }: { games: GameRecord[]; onOpen: (game: GameR
   const shown = useMemo(
     () => games.filter((game) =>
       game.source === source && (rules === "all" || game.rules === rules) &&
-      (withShort || game.turns === null || game.turns >= SHORT)),
+      (withShort || (game.turns ?? 0) >= SHORT)),
     [games, source, rules, withShort],
   );
   const count = (id: Source) => games.filter((game) => game.source === id).length;
@@ -202,7 +202,7 @@ function Overview({ games, onOpen }: { games: GameRecord[]; onOpen: (game: GameR
         {source === "computer" && <Choice label="Powers of" value={side} options={SIDES} onChange={setSide} />}
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={withShort} onChange={(event) => setWithShort(event.target.checked)} />
-          Include games under {SHORT} turns
+          Include games under {SHORT} turns or of unknown length
         </label>
       </div>
       {source !== "online" && (

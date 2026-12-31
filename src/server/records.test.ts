@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as GET_MOVES } from "@/app/api/games/[id]/route";
-import { POST as IMPORT } from "@/app/api/games/import/route";
 import { GET, POST } from "@/app/api/games/route";
 import { POST as SEND } from "@/app/api/rooms/[id]/route";
 import { POST as CREATE } from "@/app/api/rooms/route";
@@ -74,10 +73,6 @@ describe("online games", () => {
     });
     expect(await movesOf(game.id)).toEqual(MATE);
     for (const secret of [id, white, hashToken(white)]) expect(JSON.stringify(game)).not.toContain(secret);
-
-    // Importing finds the same game, not another.
-    expect(await (await IMPORT(request({}))).json()).toEqual({ rooms: 1, finished: 1 });
-    expect(await kept()).toEqual([game]);
   });
 
   it("are kept when resigned or drawn by agreement, and in every rematch", async () => {
@@ -94,7 +89,6 @@ describe("online games", () => {
   it("from our own tests are left out", async () => {
     const { act } = await online({ "x-chess2-test": "1" });
     await act();
-    await IMPORT(request({}));
     expect(await kept()).toEqual([]);
   });
 
@@ -140,7 +134,7 @@ describe("games sent by a browser", () => {
 });
 
 it("nobody can look without the key, or if none is set", async () => {
-  for (const answer of [GET(request(undefined, "wrong")), IMPORT(request({}, "wrong")),
+  for (const answer of [GET(request(undefined, "wrong")),
     GET_MOVES(request(undefined, ""), { params: Promise.resolve({ id: "x" }) })]) {
     expect((await answer).status).toBe(403);
   }
