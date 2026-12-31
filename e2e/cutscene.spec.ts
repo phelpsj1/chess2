@@ -197,6 +197,12 @@ test("a screen that hears of the blast too late to join plays all of it @timing"
 test("a press skips the cut scene while drawing, and draws nothing", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   await black.press("Mark the board");
+  // Keeps the scene up until it is pressed. On a slow computer the press could otherwise come after it.
+  await black.page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = ((run: () => void, wait = 0) =>
+      real(run, wait > 1_000 && wait < 4_000 ? 60_000 : wait)) as typeof setTimeout;
+  });
   await blast(white);
   await expect(scene(black.page)).toBeVisible();
   const box = (await black.tile("d5").boundingBox())!;
