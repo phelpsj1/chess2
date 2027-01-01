@@ -122,12 +122,18 @@ describe("games sent by a browser", () => {
     expect((await kept())[0].drafts).toEqual(old);
   });
 
-  it("are kept when a Trickster sacrificed a piece, from before it traded places, and say so", async () => {
-    const log = [move("a2", "a3"), { type: "swapSacrifice", from: sq("d8"), to: sq("h7") }];
+  it("are kept when a Trickster sacrificed a piece, from before only pawns died, and say so", async () => {
+    const log = [move("a2", "a3"), { type: "swapSacrifice", from: sq("d8"), to: sq("h8") }];
     expect((await report({ log, ended: "w" })).status).toBe(204);
     const [game] = await kept();
     expect(game).toMatchObject({ winner: "b", how: "resigned", turns: 2, rules: `4-${RULES_VERSION}` });
     expect(await movesOf(game.id)).toEqual(log);
+  });
+
+  it("are not taken for older ones when a Trickster sacrificed a pawn", async () => {
+    const log = [move("a2", "a3"), { type: "swapSacrifice", from: sq("d8"), to: sq("h7") }];
+    expect((await report({ log, ended: "w" })).status).toBe(204);
+    expect((await kept())[0].rules).toBe(String(RULES_VERSION));
   });
 
   it.each([

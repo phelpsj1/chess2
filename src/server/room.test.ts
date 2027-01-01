@@ -125,12 +125,14 @@ describe("actions", () => {
     expect(() => handle(started(), 5, "white", stale)).toThrow("moved on");
   });
 
-  it("takes a Trickster's swap, but no longer her sacrifice", () => {
+  it("takes a Trickster's swap, and her sacrifice only of a pawn", () => {
     const room = act(started(), "white", "e2", "e4");
-    const use = (type: "swap" | "swapSacrifice") =>
-      handle(room, 1, "black", { type: "action", action: { type, from: 59, to: 63 }, version: 1 });
-    expect(use("swap").state!.board[63]?.type).toBe("q");
-    expect(() => use("swapSacrifice")).toThrow("not a legal action");
+    const use = (type: "swap" | "swapSacrifice", to: number) =>
+      handle(room, 1, "black", { type: "action", action: { type, from: 59, to }, version: 1 });
+    expect(use("swap", 63).state!.board[63]?.type).toBe("q");
+    expect(use("swapSacrifice", 55).state!.dead.b).toEqual(["p"]);
+    expect(() => use("swapSacrifice", 63)).toThrow("not a legal action");
+    expect(() => use("swap", 55)).toThrow("not a legal action");
   });
 
   it("refuses actions with made-up fields", () => {

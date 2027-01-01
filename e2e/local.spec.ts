@@ -272,12 +272,31 @@ test.describe("queen powers", () => {
     await board.expectPiece("d1", "wR");
     await expect(board.headline()).toHaveText("Black to move");
   });
+  test("Trickster trades places with a pawn, which is marked red and dies @phone", async ({ page }) => {
+    const board = await startLocal(page);
+    const danger = page.locator('[data-testid="board"] [style*="200, 48, 48"]'); // DANGER in GameScreen
+    await board.tap("d1");
+    await expect(danger).toHaveCount(0);
+    await board.press("Trade places with a piece");
+    const warning = page.getByText("A pawn, marked red, dies.");
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    await expect(danger).toHaveCount(8);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(danger).toHaveCount(0);
+    await board.press("Trade places with a piece");
+    await board.tap("h2");
+    await board.expectPiece("h2", "wQ");
+    await board.expectEmpty("d1");
+    await expect(page.getByText("White’s dead:").locator("..").locator("svg, img")).toHaveCount(1);
+    await expect(page.getByTestId("moves").getByRole("button").first()).toContainText("sacrifices h2");
+    await expect(board.headline()).toHaveText("Black to move");
+  });
   test("a check is enforced but never shown @phone", async ({ page }) => {
     const board = await startLocal(page, army({ q: "Regent" }));
     await board.play("e2e4", "a7a6", "d1g4", "a6a5", "g4e6");
     await expect(board.headline()).toHaveText("Black to move");
     await expect(page.getByText(/^Check/)).toHaveCount(0);
-    // DANGER in GameScreen, which now only marks a blast waiting for confirmation
+    // DANGER in GameScreen, which only marks a blast waiting for confirmation and pawns to trade places with
     await expect(page.locator('[data-testid="board"] [style*="200, 48, 48"]')).toHaveCount(0);
     await board.expectRefused("a5", "a4");
     await board.play("d7e6");

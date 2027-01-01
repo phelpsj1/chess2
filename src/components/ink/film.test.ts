@@ -88,8 +88,8 @@ describe("which film plays", () => {
     expect(filmBetween({ state: start }, { state: later })).toBeNull();
   });
 
-  it("keeps the old show for a Trickster's sacrifice in an older game", () => {
-    const state = fromFen("6k1/8/8/8/4P3/8/8/3Q2K1 w - - 0 1", { w: { q: "trickster" } });
+  it("also shows a Trickster sacrificing a piece other than a pawn, from an older game", () => {
+    const state = fromFen("6k1/8/8/8/4N3/8/8/3Q2K1 w - - 0 1", { w: { q: "trickster" } });
     const next = applyAction(state, { type: "swapSacrifice", from: fromName("d1"), to: fromName("e4") });
     const film = filmBetween({ state }, { state: next })!;
     expect(film.names).toEqual(["trickster sacrifice"]);
@@ -151,6 +151,6 @@ it("ends every film on the new position, in random games", () => {
   }
   expect([...seen].sort()).toEqual(expect.arrayContaining([
     "ambusher", "bastion", "capture", "garrison", "lancer", "outrider", "pastor", "reaper", "regent", "rogue",
-    "saint", "scion", "slide", "trickster", "valkyrie", "vaulter", "zealot",
+    "saint", "scion", "slide", "trickster", "trickster sacrifice", "valkyrie", "vaulter", "zealot",
   ]));
 });

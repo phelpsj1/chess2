@@ -114,7 +114,7 @@ function actionActs(before: GameState, after: GameState, alone: boolean): Named[
     case "swap":
       return [["trickster", moves.swap(cast, action.from, action.to)]];
     case "swapSacrifice":
-      return [["trickster sacrifice", moves.sacrifice(cast, action.from, action.to)]];
+      return [["trickster sacrifice", moves.swap(cast, action.from, action.to, true)]];
     case "revive": {
       const { bishops } = action;
       return bishops.length === 2

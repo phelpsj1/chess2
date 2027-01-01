@@ -24,6 +24,8 @@ import { PromotionPicker } from "./PromotionPicker";
 const isPromotion = (action: Action): action is MoveAction =>
   action.type === "move" && action.promotion !== undefined;
 
+const isSwap = (action: Action) => action.type === "swap" || action.type === "swapSacrifice";
+
 /** Leaves the last move on show for a moment before the result covers it. */
 const RESULT_DELAY_MS = 900;
 
@@ -219,7 +221,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
     }
     if (swapping) {
       const swap = actions.find(
-        (a) => a.type === "swap" && a.from === selected && a.to === square,
+        (a) => isSwap(a) && a.from === selected && a.to === square,
       );
       if (swap) return play(swap);
     } else if (selected !== null && landingTiles.has(square)) {
@@ -242,9 +244,10 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
       ? selected !== null && a.bishops.includes(selected)
       : (a.type === "flip" || a.type === "blast") && a.from === selected,
   );
-  const swaps = actions.flatMap((a) =>
-    a.type === "swap" && a.from === selected ? [a.to] : [],
-  );
+  /** The tiles this piece can trade places with, where the other piece lives or where it dies. */
+  const swapsBy = (type: "swap" | "swapSacrifice") =>
+    actions.flatMap((a) => (a.type === type && a.from === selected ? [a.to] : []));
+  const [swaps, deadlySwaps] = [swapsBy("swap"), swapsBy("swapSacrifice")];
 
   // Highlights, listed with the topmost first on each tile
   const layers: Record<string, string[]> = {};
@@ -257,7 +260,10 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
   }
   if (state.pending) paint(state.pending.tiles, PICKABLE);
   if (canFinish) paint(finishers.flatMap(touched), PICKABLE);
-  if (swapping) paint(swaps, PICKABLE);
+  if (swapping) {
+    paint(swaps, PICKABLE);
+    paint(deadlySwaps, DANGER);
+  }
   if (unconfirmed?.type === "revive") paint(unconfirmed.bishops, PICKABLE);
   if (selected !== null) paint([selected], SELECTED);
   paint(new Set(premoves.flatMap(({ from, to }) => [from, to])), PREMOVE);
@@ -420,7 +426,8 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
           choices={promotions.length > 0 ? [] : choices}
           unconfirmed={unconfirmed}
           specials={specials}
-          canSwap={swaps.length > 0}
+          canSwap={swaps.length + deadlySwaps.length > 0}
+          swapKills={deadlySwaps.length > 0}
           onPlay={play}
           onAsk={setUnconfirmed}
           onSwap={() => setSwapping(true)}
@@ -545,6 +552,8 @@ function ActionPanel(props: {
   unconfirmed: Action | null;
   specials: Action[];
   canSwap: boolean;
+  /** One of the pieces to trade places with would die. */
+  swapKills: boolean;
   onPlay: (action: Action) => void;
   onAsk: (action: Action) => void;
   onSwap: () => void;
@@ -581,7 +590,10 @@ function ActionPanel(props: {
   if (props.swapping) {
     return (
       <div>
-        <p>Choose one of your marked pieces to trade places with the queen.</p>
+        <p>
+          Choose a marked piece to trade places with the queen.
+          {props.swapKills && <strong className="font-semibold"> A pawn, marked red, dies.</strong>}
+        </p>
         <div className="mt-3">{cancel}</div>
       </div>
     );

@@ -370,9 +370,12 @@ export const leap = (cast: Cast, from: Square, to: Square, takes: boolean): Act 
   },
 });
 
-/** The queen and another piece curve past each other, and each turns over once, like a card. */
-export const swap = (cast: Cast, from: Square, to: Square): Act => ({
-  cast, seconds: 0.8, landsAt: 0.52,
+/**
+ * The queen and another piece curve past each other, and each turns over once, like a card. If the other
+ * one `dies`, it leaves a red trail and is cut in two where the queen stood.
+ */
+export const swap = (cast: Cast, from: Square, to: Square, dies = false): Act => ({
+  cast, seconds: dies ? 1.15 : 0.8, landsAt: 0.52,
   pose(t, { on, spot, under, over }) {
     const way = toward(spot(from), spot(to));
     const u = smooth(t, 0.06, 0.54);
@@ -387,30 +390,16 @@ export const swap = (cast: Cast, from: Square, to: Square): Act => ({
       piece.wide = Math.max(0.08, Math.abs(Math.cos(u * Math.PI)));
       piece.tall = 1 - 0.14 * hop(t, 0, 0.12) - 0.14 * hop(t, 0.52, 0.66);
       const trail = Array.from({ length: 13 }, (_, n) => along(n / 12));
-      under.brush(trail, 0.13, INK, between(t, 0.24, 0.7), u, 4 + side, 0.8);
+      const doomed = dies && side < 0;
+      under.brush(trail, doomed ? 0.2 : 0.13, doomed ? RED : INK, between(t, 0.24, 0.7), u, 4 + side, 0.8);
       over.thud(b.x, b.y, between(t, 0.53, 0.8), 0.5);
+      if (!doomed || t <= 0.6) continue;
+      over.brush(
+        [[b.x - 0.62, b.y + 0.45], [b.x + 0.62, b.y - 0.45]], 0.24, RED,
+        between(t, 0.76, 1), slower(t, 0.6, 0.7), 4,
+      );
+      if (t > 0.68) piece.cut = between(t, 0.68, 1.12);
     }
-  },
-});
-
-/**
- * Both tiles turn over like cards, and only the queen is left. For games from before Trickster traded
- * places.
- */
-export const sacrifice = (cast: Cast, from: Square, to: Square): Act => ({
-  cast, seconds: 0.8, landsAt: 0.33,
-  pose(t, { on, spot, add, over }) {
-    const [a, b, queen, given] = [spot(from), spot(to), on(from), on(to)];
-    queen.wide = given.wide = Math.max(0.03, Math.cos((between(t, 0.02, 0.3) * Math.PI) / 2));
-    if (t > 0.33) queen.alpha = given.alpha = 0;
-    if (during(t, 0.26, 0.38)) for (const { x, y } of [a, b]) over.line([[x, y - 0.45], [x, y + 0.42]], 0.06);
-    if (t <= 0.36) return;
-    const u = Math.sin((between(t, 0.36, 0.6) * Math.PI) / 2);
-    add(queen.code, b, { wide: Math.max(0.03, u), lean: 0.12 * Math.sin(t * 38) * (1 - smooth(t, 0.58, 0.8)) });
-    const card = 0.9 * (1 - smooth(t, 0.6, 0.8));
-    over.rect(a.x - 0.42 * u, a.y - 0.42, 0.84 * u, 0.84, INK, card);
-    over.rect(a.x - 0.36 * u, a.y - 0.36, 0.72 * u, 0.72, PAPER, card);
-    if (t < 0.46) over.star(b.x, b.y, 0.9 * (1 - between(t, 0.36, 0.52)), 10, 5);
   },
 });
 

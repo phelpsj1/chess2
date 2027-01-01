@@ -48,7 +48,7 @@ describe("random games with mixed drafts", () => {
 
   it("reached every kind of action", () => {
     expect([...seen].sort()).toEqual([
-      "blast", "chooseReviveTile", "flip", "move", "revive", "swap",
+      "blast", "chooseReviveTile", "flip", "move", "revive", "swap", "swapSacrifice",
     ]);
   });
 });

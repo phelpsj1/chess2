@@ -58,7 +58,7 @@ function describe(before: GameState, action: Action, after: GameState): Omit<Tur
     case "swap":
       return { piece: "q", text: `swaps with ${toName(action.to)}` };
     case "swapSacrifice":
-      return { piece: "q", text: `swaps to ${toName(action.to)}` };
+      return { piece: "q", text: `sacrifices ${toName(action.to)}` };
     case "revive": {
       const tile = action.bishops.length === 1 ? ` ${toName(action.bishops[0])}` : "";
       return { piece: "b", text: `revives ${PIECE_NAME[before.lastCapture!.type]}${tile}` };
