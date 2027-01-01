@@ -370,8 +370,34 @@ export const leap = (cast: Cast, from: Square, to: Square, takes: boolean): Act 
   },
 });
 
-/** Both tiles turn over like cards. The queen is now on the other one. */
+/** The queen and another piece curve past each other, and each turns over once, like a card. */
 export const swap = (cast: Cast, from: Square, to: Square): Act => ({
+  cast, seconds: 0.8, landsAt: 0.52,
+  pose(t, { on, spot, under, over }) {
+    const way = toward(spot(from), spot(to));
+    const u = smooth(t, 0.06, 0.54);
+    for (const [start, end, side] of [[from, to, 1], [to, from, -1]]) {
+      const [a, b, piece] = [spot(start), spot(end), on(start)];
+      const along = (v: number): Point => {
+        const bow = 0.42 * side * Math.sin(v * Math.PI);
+        return [mix(a.x, b.x, v) + way.y * bow, mix(a.y, b.y, v) - way.x * bow];
+      };
+      [piece.x, piece.y] = along(u);
+      piece.order = 4 + side;
+      piece.wide = Math.max(0.08, Math.abs(Math.cos(u * Math.PI)));
+      piece.tall = 1 - 0.14 * hop(t, 0, 0.12) - 0.14 * hop(t, 0.52, 0.66);
+      const trail = Array.from({ length: 13 }, (_, n) => along(n / 12));
+      under.brush(trail, 0.13, INK, between(t, 0.24, 0.7), u, 4 + side, 0.8);
+      over.thud(b.x, b.y, between(t, 0.53, 0.8), 0.5);
+    }
+  },
+});
+
+/**
+ * Both tiles turn over like cards, and only the queen is left. For games from before Trickster traded
+ * places.
+ */
+export const sacrifice = (cast: Cast, from: Square, to: Square): Act => ({
   cast, seconds: 0.8, landsAt: 0.33,
   pose(t, { on, spot, add, over }) {
     const [a, b, queen, given] = [spot(from), spot(to), on(from), on(to)];

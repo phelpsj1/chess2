@@ -19,6 +19,7 @@ const MAX_ACTIONS = 2;
 
 /** The tiles each moving piece goes through. */
 function routes(before: GameState, action: Action): Square[][] {
+  if (action.type === "swap") return [[action.from, action.to], [action.to, action.from]];
   if (action.type === "swapSacrifice") return [[action.from, action.to]];
   if (action.type !== "move") return [];
   const { from, to } = action;

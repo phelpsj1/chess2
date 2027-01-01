@@ -125,6 +125,14 @@ describe("actions", () => {
     expect(() => handle(started(), 5, "white", stale)).toThrow("moved on");
   });
 
+  it("takes a Trickster's swap, but no longer her sacrifice", () => {
+    const room = act(started(), "white", "e2", "e4");
+    const use = (type: "swap" | "swapSacrifice") =>
+      handle(room, 1, "black", { type: "action", action: { type, from: 59, to: 63 }, version: 1 });
+    expect(use("swap").state!.board[63]?.type).toBe("q");
+    expect(() => use("swapSacrifice")).toThrow("not a legal action");
+  });
+
   it("refuses actions with made-up fields", () => {
     const action = { ...move("e2", "e4"), promotion: "q" } as never;
     const request: RoomRequest = { type: "action", action, version: 1 };

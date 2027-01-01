@@ -111,8 +111,10 @@ function actionActs(before: GameState, after: GameState, alone: boolean): Named[
   switch (action.type) {
     case "blast":
       return [blastAct(before, action.from, variantOf(before, before.board[action.from]!).blastRadius!, motion)];
-    case "swapSacrifice":
+    case "swap":
       return [["trickster", moves.swap(cast, action.from, action.to)]];
+    case "swapSacrifice":
+      return [["trickster sacrifice", moves.sacrifice(cast, action.from, action.to)]];
     case "revive": {
       const { bishops } = action;
       return bishops.length === 2

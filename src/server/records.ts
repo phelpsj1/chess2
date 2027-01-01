@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { type Action, allPowers, applyAction, type Color, type GameState, getResult, newGame } from "@/game";
 import { RULES_VERSION } from "@/game/rulesVersion";
-import { findLegal, isOver, readDraft, Refused, type Room } from "./room";
+import { findPlayed, isOver, readDraft, Refused, type Room } from "./room";
 
 /** `online` games were checked move by move. The others come from a browser, so they can be made up. */
 export type Source = "online" | "computer" | "device";
@@ -98,15 +98,18 @@ export function recordOfReport(body: Record<string, unknown>, at: number): Packe
 
   let state = newGame({ w: readDraft(drafts.w, allPowers), b: readDraft(drafts.b, allPowers) });
   for (const given of log) {
-    if (getResult(state).status !== "playing") break; // only a finishing blast can follow
-    const action = findLegal(state, given);
+    const action = findPlayed(state, given);
+    // Only a finishing blast can follow, unless the game went on with a move that no longer exists
+    if (getResult(state).status !== "playing" && action?.type !== "swapSacrifice") break;
     if (!action) throw bad();
     state = applyAction(state, action);
   }
   const playing = getResult(state).status === "playing";
   const end = outcome(state, playing && isColor(ended) ? ended : null, playing && ended === "draw");
   if (!end) throw bad();
+  // Version 4 was the last with this move
+  const older = state.log?.some(({ type }) => type === "swapSacrifice");
   return pack("", state, {
-    source, at, rules: String(RULES_VERSION), ...end, ...(source === "computer" && { player: player as Color }),
+    source, at, rules: older ? `4-${RULES_VERSION}` : String(RULES_VERSION), ...end, ...(source === "computer" && { player: player as Color }),
   });
 }

@@ -35,8 +35,8 @@ describe("move text", () => {
     expect(moves(act(ambush, move("e5", "c6", { returnHome: true }))).at(-1)).toBe("nxc6 and back");
     expect(moves(act(game({ n: "outrider" }), move("g1", "f3", { then: sq("e5") })))).toEqual(["ne5"]);
     expect(moves(act(game({ r: "stonewall" }), { type: "flip", from: sq("h1") }))).toEqual(["rh1 flips"]);
-    const swap = act(game({ q: "trickster" }), { type: "swapSacrifice", from: sq("d1"), to: sq("h2") });
-    expect(moves(swap)).toEqual(["qswaps to h2"]);
+    const swap = act(game({ q: "trickster" }), { type: "swap", from: sq("d1"), to: sq("h1") });
+    expect(moves(swap)).toEqual(["qswaps with h1"]);
     const reaper = play(game({ n: "reaper" }), "b1c3", "a7a6");
     expect(moves(act(reaper, { type: "blast", from: sq("c3") })).at(-1)).toBe("nc3 blasts");
   });
@@ -74,6 +74,14 @@ describe("replay", () => {
     const start = play(game({ n: "ambusher" }), "g1f3", "e7e5");
     const old = play(applyAction(start, move("f3", "e5", how)), "a7a6");
     expect(moves(old)).toEqual(["nf3", "e5", how.returnHome ? "nxe5 and back" : "nxe5", "a6"]);
+    expect(moveRecord(old)!.turns.at(-1)!.state).toEqual(old);
+  });
+
+  it("still replays a Trickster's sacrifice from before it traded places", () => {
+    const sacrifice = { type: "swapSacrifice", from: sq("d1"), to: sq("h2") } as const;
+    const old = play(applyAction(game({ q: "trickster" }), sacrifice), "a7a6");
+    expect(old.dead.w).toEqual(["p"]);
+    expect(moves(old)).toEqual(["qswaps to h2", "a6"]);
     expect(moveRecord(old)!.turns.at(-1)!.state).toEqual(old);
   });
 

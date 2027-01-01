@@ -85,9 +85,16 @@ describe("powers", () => {
     expect(named(after, before)).toEqual({ appear: ["b6", "b7", "c7"] });
   });
 
-  it("moves a Trickster onto the piece it gave up", () => {
+  it("slides a Trickster and its partner past each other, both ways", () => {
     const start = game({ q: "trickster" });
-    const after = act(start, { type: "swapSacrifice", from: sq("d1"), to: sq("h2") });
+    const after = act(start, { type: "swap", from: sq("d1"), to: sq("h1") });
+    expect(named(start, after)).toEqual({ slides: ["d1 h1", "h1 d1"] });
+    expect(named(after, start)).toEqual({ slides: ["h1 d1", "d1 h1"] });
+  });
+
+  it("moves a Trickster onto the piece it gave up, in older games", () => {
+    const start = game({ q: "trickster" });
+    const after = applyAction(start, { type: "swapSacrifice", from: sq("d1"), to: sq("h2") });
     expect(named(start, after)).toEqual({ slides: ["d1 h2"], vanish: ["h2"] });
   });
 

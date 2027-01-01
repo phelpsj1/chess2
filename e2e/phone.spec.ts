@@ -25,7 +25,7 @@ for (const [width, height] of SIZES) {
       for (const part of [
         board.headline(),
         page.getByTestId("board"),
-        page.getByRole("button", { name: "Sacrifice a piece to move there" }),
+        page.getByRole("button", { name: "Trade places with a piece" }),
       ]) {
         await expect(part).toBeInViewport({ ratio: 1 });
       }

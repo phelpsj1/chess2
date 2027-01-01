@@ -263,13 +263,14 @@ test.describe("queen powers", () => {
     await board.play("d1c3");
     await board.expectPiece("c3", "wQ");
   });
-  test("Trickster swaps into a sacrificed piece's tile @phone", async ({ page }) => {
+  test("Trickster trades places with another piece @phone", async ({ page }) => {
     const board = await startLocal(page);
     await board.tap("d1");
-    await board.press("Sacrifice a piece to move there");
-    await board.tap("h2");
-    await board.expectPiece("h2", "wQ");
-    await board.expectEmpty("d1");
+    await board.press("Trade places with a piece");
+    await board.tap("h1");
+    await board.expectPiece("h1", "wQ");
+    await board.expectPiece("d1", "wR");
+    await expect(board.headline()).toHaveText("Black to move");
   });
   test("a check is enforced but never shown @phone", async ({ page }) => {
     const board = await startLocal(page, army({ q: "Regent" }));

@@ -1,7 +1,7 @@
 import { COLOR_NAME, DRAFT_ORDER, draftedVariant, type Ended, endText, PIECE_NAME } from "@/components/labels";
 import { moveRecord } from "@/components/moveRecord";
 import { allPowers, applyAction, type Color, type GameState, getResult, newGame, toName } from "@/game";
-import { findLegal, readDraft, Refused } from "./room";
+import { findPlayed, readDraft, Refused } from "./room";
 
 const REPO = "phelpsj1/chess2";
 export const MAX_MESSAGE = 2_000;
@@ -72,7 +72,7 @@ function replay(game: Record<string, unknown>): GameState | null {
   try {
     let state = newGame({ w: readDraft(drafts.w, allPowers), b: readDraft(drafts.b, allPowers) });
     for (const given of log) {
-      const action = findLegal(state, given);
+      const action = findPlayed(state, given);
       if (!action) return null;
       state = applyAction(state, action);
     }
@@ -157,7 +157,7 @@ function gameSections(state: GameState, { viewer, computer, ended, lookingAt }: 
       ...(lookingAt !== null && lookingAt < turns.length
         ? [`- **Looking back at:** the position after ${lookingAt} turns`]
         : []),
-      `- **Turns since a pawn move, capture or special action:** ${state.halfmoves}`,
+      `- **Turns since a pawn move, capture or special action other than a swap:** ${state.halfmoves}`,
       ...(state.pending ? ["- **Waiting for:** a choice of tile for a revived queen"] : []),
       ...(flipped.length ? [`- **Flipped rooks:** ${flipped.join(", ")}`] : []),
     ].join("\n"),

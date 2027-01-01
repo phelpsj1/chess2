@@ -30,7 +30,8 @@ A turn is one action. Follow-ups are fields on that action, so a turn never sits
 - `move`: from, to, optional promotion, optional `returnHome` (Ambusher), optional `then` (Outrider)
 - `flip`: Stonewall, which is retired: it cannot be drafted, but games begun with it still play
 - `blast`: Reaper, Regent
-- `swapSacrifice`: Trickster
+- `swap`: Trickster
+- `swapSacrifice`: what Trickster did until 2026-12-31. Never offered now, but games with it still replay
 - `revive`: Saint
 - `chooseReviveTile`: the one case where the opponent acts mid-turn (Saint reviving a queen)
 

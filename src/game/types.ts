@@ -44,6 +44,9 @@ export type Action =
   | MoveAction
   | { type: "flip"; from: Square }
   | { type: "blast"; from: Square }
+  /** Trickster: the queen on `from` and the piece on `to` trade places. */
+  | { type: "swap"; from: Square; to: Square }
+  /** What Trickster did before it swapped. Only in games from then, which still have to replay. */
   | { type: "swapSacrifice"; from: Square; to: Square }
   /** One bishop, or two when reviving a queen. */
   | { type: "revive"; bishops: Square[] }
@@ -67,7 +70,7 @@ export interface GameState {
   log?: Action[];
   /** One key per position reached, used for threefold repetition. */
   history: string[];
-  /** Turns by either side since the last pawn move, capture or special action. */
+  /** Turns by either side since the last pawn move, capture or special action. A `swap` counts as a plain move. */
   halfmoves: number;
 }
 
@@ -79,6 +82,8 @@ export interface Variant {
   retired?: true;
   /** Candidate actions. King safety is checked later, in legal.ts. */
   actions(state: GameState, from: Square): Action[];
+  /** Actions it offered under earlier rules, for checking the moves of games from then. */
+  pastActions?(state: GameState, from: Square): Action[];
   /** Tiles where this piece could capture by moving, given the current blockers. */
   attacks(state: GameState, from: Square): Square[];
   /** Set for pieces that can blast. The radius also gives check. */

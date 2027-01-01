@@ -32,7 +32,7 @@ const RESULT_DELAY_MS = 900;
 function touched(action: Action | null): Square[] {
   if (!action) return [];
   if (action.type === "move") return [action.from, action.then ?? action.to];
-  if (action.type === "swapSacrifice") return [action.from, action.to];
+  if (action.type === "swap" || action.type === "swapSacrifice") return [action.from, action.to];
   if (action.type === "revive") return action.bishops;
   if (action.type === "chooseReviveTile") return [action.tile];
   return [action.from];
@@ -171,7 +171,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
     }
     if (swapping) {
       const swap = actions.find(
-        (a) => a.type === "swapSacrifice" && a.from === selected && a.to === square,
+        (a) => a.type === "swap" && a.from === selected && a.to === square,
       );
       if (swap) return play(swap);
     } else if (selected !== null && landingTiles.has(square)) {
@@ -194,7 +194,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
       : (a.type === "flip" || a.type === "blast") && a.from === selected,
   );
   const swaps = actions.flatMap((a) =>
-    a.type === "swapSacrifice" && a.from === selected ? [a.to] : [],
+    a.type === "swap" && a.from === selected ? [a.to] : [],
   );
 
   // Highlights, listed with the topmost first on each tile
@@ -499,7 +499,7 @@ function ActionPanel(props: {
   if (props.swapping) {
     return (
       <div>
-        <p>Choose one of your marked pieces to sacrifice it and move the queen there.</p>
+        <p>Choose one of your marked pieces to trade places with the queen.</p>
         <div className="mt-3">{cancel}</div>
       </div>
     );
@@ -531,7 +531,7 @@ function ActionPanel(props: {
             );
           })}
           {props.canSwap && (
-            <button className="btn" onClick={props.onSwap}>Sacrifice a piece to move there</button>
+            <button className="btn" onClick={props.onSwap}>Trade places with a piece</button>
           )}
         </div>
       )}
