@@ -25,6 +25,7 @@ export const CHANGELOG: ChangeDay[] = [
         rulesVersion: 5,
         text: "Trickster now trades places with one of your other pieces, at any distance, and nothing is lost. Before, it had to sacrifice the piece. It can’t trade with a pawn or the king. A player suggested this.",
       },
+      { kind: "New", text: "Pick how hard the computer plays: Easy, Medium or Hard. Hard is the computer as it was before. A player suggested this." },
       { kind: "New", text: "Powers, captures and the end of a game have ink animations on the board. They also play when you step forward through old moves." },
       { kind: "New", text: "This page, which lists what has changed in the game." },
       {

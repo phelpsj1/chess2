@@ -54,6 +54,20 @@ test("a game on one device keeps its position, and waits for a move in progress"
   await expect(page.getByText("White, draft your army")).toBeVisible();
 });
 
+test("a game against the computer keeps its level", async ({ page }) => {
+  const site = await setUp(page);
+  await page.goto("./computer/white?level=easy");
+  await draft(page, PLAIN);
+  await page.getByRole("button", { name: "Start game" }).click();
+  await expect(page.getByText("Computer: Easy")).toBeVisible();
+  // The link alone would now give another level
+  await page.evaluate(() => history.replaceState(null, "", location.pathname));
+  site.deploy("next");
+  await site.expectReload();
+  await expect(page.getByTestId("headline")).toHaveText("Your turn");
+  await expect(page.getByText("Computer: Easy")).toBeVisible();
+});
+
 test("a half-finished draft is not interrupted", async ({ page }) => {
   const site = await setUp(page);
   await page.goto("./local");

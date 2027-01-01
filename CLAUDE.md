@@ -8,7 +8,7 @@ Two-player chess where each player drafts 1 of 3 variants per piece type. Played
 
 - `src/game/` is a pure TypeScript rules engine. No React, network, randomness or clock access.
 - `src/game/variants/` has one file per piece type. Changing a power should only touch that file, its test and `docs/rules.md`.
-- `src/computer/` is the computer opponent. It asks the engine for legal actions and looks a few turns ahead, in a Web Worker in the browser (`worker.ts`), so it costs no server time. A new power works without changes there, but `gain` and `evaluate` in `search.ts` may need to know what it is worth.
+- `src/computer/` is the computer opponent. It asks the engine for legal actions and looks a few turns ahead, in a Web Worker in the browser (`worker.ts`), so it costs no server time. Its levels are set in `levels.ts`, and the arena measures Hard. A new power works without changes there, but `gain` and `evaluate` in `search.ts` may need to know what it is worth.
 - `src/components/` is the UI, using react-chessboard. It never decides legality. It only shows what the engine returns.
 - The whole app is served under `/chess2`, set in `src/basePath.ts`. Next.js adds it to links and pages, but `fetch` calls must add it themselves.
 - `src/components/hotRefresh.ts` reloads open pages after a deploy, until the date set there. Pages stop checking for good at that date, so move it before then. Call `useHoldRefresh` for anything a reload would lose.
