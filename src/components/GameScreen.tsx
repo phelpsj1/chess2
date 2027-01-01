@@ -4,6 +4,7 @@ import {
   type Action, blastArea, type Color, finishingBlasts, fromName,
   type GameState, getResult, legalActions, type MoveAction, type Square, toName, variantOf,
 } from "@/game";
+import { type Level, LEVELS } from "@/computer/levels";
 import { ArmyList } from "./DraftScreen";
 import { FeedbackButton } from "./FeedbackButton";
 import { GameOverPopup } from "./GameOverPopup";
@@ -63,8 +64,8 @@ interface Props {
   state: GameState;
   /** Whose pieces this screen may move. `both` is two people sharing one device. */
   viewer: Color | "both" | null;
-  /** The opponent is the computer. */
-  computer?: boolean;
+  /** The computer's level, when it is the opponent. */
+  computer?: Level;
   /** A finished game opened to look through, so nothing announces the result. */
   review?: boolean;
   onAction: (action: Action) => void;
@@ -298,10 +299,11 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
       </div>
 
       <aside className="contents">
-        <div aria-live="polite" className="wide:col-start-2">
+        <div aria-live="polite" className="flex items-baseline justify-between gap-3 wide:col-start-2">
           <h1 data-testid="headline" className="text-xl lg:text-2xl font-semibold tracking-tight">
             {endText(result, ended) ?? headline(state, viewer)}
           </h1>
+          {computer && <p className="shrink-0 text-sm text-muted">Computer: {LEVELS[computer].name}</p>}
         </div>
 
         <div className="space-y-5 wide:col-start-2">
@@ -380,7 +382,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
               drafts: state.drafts,
               log: state.log,
               viewer,
-              computer,
+              computer: computer !== undefined,
               ended,
               lookingAt: past ? lookingAt : null,
             }}

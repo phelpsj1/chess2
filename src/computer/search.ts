@@ -3,6 +3,7 @@ import {
   legalActions,
 } from "@/game";
 import { candidates, transitionIfLegal } from "@/game/legal";
+import { type Level, LEVELS } from "./levels";
 
 /** In hundredths of a pawn. */
 const WORTH = { p: 100, n: 320, b: 330, r: 500, q: 950, k: 0 };
@@ -11,7 +12,6 @@ const WALL_WORTH = 150;
 const MATE = 100_000;
 /** How far a line of captures is followed past the normal depth. */
 const CAPTURES_DEEP = 4;
-const DEEPEST = 6;
 /** Moves this close to the best one may be played instead, so that games differ. */
 const NEARLY = 12;
 
@@ -88,23 +88,29 @@ function search(state: GameState, depth: number, low: number, high: number, stop
 }
 
 /**
- * Picks a legal action for the player to move, thinking further ahead until `stop` says so.
- * Returns null if the game is over.
+ * Picks a legal action for the player to move, thinking further ahead until `stop` says so or the
+ * level's depth is reached. Returns null if the game is over.
  */
-export function chooseAction(state: GameState, random: () => number, stop: () => boolean): Action | null {
+export function chooseAction(
+  state: GameState, random: () => number, stop: () => boolean, level: Level = "hard",
+): Action | null {
   const actions = legalActions(state);
   if (actions.length <= 1) return actions[0] ?? null;
+
+  const { depth: deepest, slip } = LEVELS[level];
+  // Cubed, so that most turns are careful and a few are not.
+  const margin = slip ? Math.max(NEARLY, slip * random() ** 3) : NEARLY;
 
   let options = forcingFirst(state, actions).map(({ action }) => {
     const next = applyAction(state, action);
     return { action, next, drawn: ["stalemate", "threefold", "fiftyMove"].includes(getResult(next).status), score: 0 };
   });
-  for (let depth = 0; depth < DEEPEST; depth++) {
+  for (let depth = 0; depth < deepest; depth++) {
     try {
       let best = -Infinity;
       const scored = options.map((option) => {
         // Anything clearly worse than the best only needs to be known as worse.
-        const low = best - NEARLY - 1;
+        const low = best - margin - 1;
         const score = option.drawn ? 0
           : option.next.turn === state.turn ? search(option.next, depth, low, Infinity, stop)
           : -search(option.next, depth, -Infinity, -low, stop);
@@ -118,7 +124,7 @@ export function chooseAction(state: GameState, random: () => number, stop: () =>
     }
     if (Math.abs(options[0].score) >= MATE / 2) break;
   }
-  const good = options.filter(({ score }) => score >= options[0].score - NEARLY);
+  const good = options.filter(({ score }) => score >= options[0].score - margin);
   return good[Math.floor(random() * good.length)].action;
 }
 

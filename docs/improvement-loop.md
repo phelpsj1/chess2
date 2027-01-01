@@ -26,6 +26,18 @@ It also prints how each power scored. That is the computer playing itself, not p
 | Try quiet moves first that worked elsewhere in the search | the row above | 52, 11, 57 | No |
 | Stop looking for checks at the first one, and faster rays | the first row | 71, 10, 39 | Yes |
 
+## Difficulty levels
+
+Set in `src/computer/levels.ts`. Each pair of games shared drafts and a 4-turn random opening, with colors swapped.
+
+| Stronger | Weaker | Won, drawn, lost | Score |
+| --- | --- | --- | --- |
+| Medium | Easy | 41, 1, 8 | 83% |
+| Hard, at 150 ms a turn instead of 700 | Medium | 38, 4, 8 | 80% |
+| Easy | Random moves | 40, 0, 0 | 100% |
+
+When a checkmate in one was there, Easy took it 82 times out of 120 and Medium 119.
+
 ## How the powers scored
 
 480 games of the computer against itself at 30 ms a turn, counting games where the opponent had picked another power for that piece. 50% is even, and each number is good to about 7 points either way.
@@ -42,6 +54,5 @@ Some of this is how the computer plays: it does not plan around walls or sacrifi
 
 ## Next
 
-- Give the computer difficulty levels. It is now much stronger than when it was added.
 - Teach `evaluate` what each power is worth.
 - Remember positions already searched.

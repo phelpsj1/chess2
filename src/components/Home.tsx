@@ -3,17 +3,50 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { type Level, LEVELS } from "@/computer/levels";
 import type { Color } from "@/game";
 import { FeedbackButton } from "./FeedbackButton";
 import { useHoldRefresh } from "./hotRefresh";
 import { PieceIcon } from "./PieceIcon";
+import { useLevel } from "./useLevel";
 import { createRoom } from "./useRoom";
 
 const COLORS = [["w", "White"], ["random", "Random"], ["b", "Black"]] as const;
+const LEVEL_NAMES = Object.entries(LEVELS).map(([level, { name }]) => [level as Level, name] as const);
+
+/** Three cards in a row to pick one from. */
+function Choice<T extends string>(props: {
+  name: string;
+  label: string;
+  options: readonly (readonly [T, string])[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-2 font-medium">{props.label}</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {props.options.map(([value, label]) => (
+          <label key={value} className="power-card items-center">
+            <input
+              type="radio"
+              name={props.name}
+              className="sr-only"
+              checked={props.value === value}
+              onChange={() => props.onChange(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export function Home() {
   const router = useRouter();
   const [color, setColor] = useState<Color | "random">("random");
+  const [level, setLevel] = useLevel();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useHoldRefresh(busy);
@@ -44,37 +77,26 @@ export function Home() {
         Chess where both players secretly pick a power for every piece type before the first move.
       </p>
 
-      <fieldset className="mt-8">
-        <legend className="mb-2 font-medium">Play as</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {COLORS.map(([value, label]) => (
-            <label key={value} className="power-card items-center">
-              <input
-                type="radio"
-                name="color"
-                className="sr-only"
-                checked={color === value}
-                onChange={() => setColor(value)}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div className="mt-8">
+        <Choice name="color" label="Play as" options={COLORS} value={color} onChange={setColor} />
+      </div>
       <div className="mt-4 flex flex-wrap gap-3">
         <button className="btn-primary" disabled={busy} onClick={create}>
           {busy ? "Creating…" : "Play a friend by link"}
         </button>
-        <button
-          className="btn"
-          disabled={busy}
-          onClick={() => router.push(`/computer/${pickedColor() === "w" ? "white" : "black"}`)}
-        >
-          Play the computer
-        </button>
         <Link className="btn" href="/local">Two players, one device</Link>
       </div>
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
+      <div className="mt-6">
+        <Choice name="level" label="Computer level" options={LEVEL_NAMES} value={level} onChange={setLevel} />
+        <button
+          className="btn mt-3"
+          disabled={busy}
+          onClick={() => router.push(`/computer/${pickedColor() === "w" ? "white" : "black"}?level=${level}`)}
+        >
+          Play the computer
+        </button>
+      </div>
       <p className="mt-3 text-sm text-muted">Free, with no sign-up. We keep finished games, without names, to balance the powers.</p>
 
       <section className="mt-10 border-t border-line pt-6">
