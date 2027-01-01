@@ -1,5 +1,5 @@
 import { blastAction, resolveBlast } from "../blast";
-import { kill, movesTo, rays, relocate, resolveMove, steps } from "../board";
+import { kill, movesTo, rays, relocate, resolveMove, setSquare, steps } from "../board";
 import { ALL_AROUND, KNIGHT_JUMPS } from "../geometry";
 import type { Action, GameState, Square, Variant } from "../types";
 
@@ -24,22 +24,33 @@ const valkyrie: Variant = {
   attacks: valkyrieAttacks,
 };
 
-function swapActions(state: GameState, from: Square): Action[] {
+/** Tiles of the player's other pieces, except the king. */
+const ownPieces = (state: GameState, from: Square): Square[] => {
   const { color } = state.board[from]!;
-  return state.board.flatMap((piece, to): Action[] =>
-    piece?.color === color && piece.type !== "k" && to !== from
-      ? [{ type: "swapSacrifice", from, to }]
-      : [],
+  return state.board.flatMap((piece, to) =>
+    piece?.color === color && piece.type !== "k" && to !== from ? [to] : [],
   );
+};
+
+function swapActions(state: GameState, from: Square): Action[] {
+  return ownPieces(state, from)
+    .filter((to) => state.board[to]!.type !== "p" && !state.board[to]!.flipped)
+    .map((to) => ({ type: "swap", from, to }));
 }
 
 const trickster: Variant = {
   ...basic,
   name: "Trickster",
-  text: "May sacrifice any of your other pieces except the king and take its tile, at any distance.",
+  text: "May trade places with one of your other pieces, at any distance. Not with a pawn or the king.",
   actions: (state, from) => [...basic.actions(state, from), ...swapActions(state, from)],
+  pastActions: (state, from) => ownPieces(state, from).map((to) => ({ type: "swapSacrifice", from, to })),
   resolve(draft, action) {
     if (action.type === "move") resolveMove(draft, action.from, action.to);
+    if (action.type === "swap") {
+      const [queen, partner] = [draft.board[action.from], draft.board[action.to]];
+      setSquare(draft, action.from, partner);
+      setSquare(draft, action.to, queen);
+    }
     if (action.type === "swapSacrifice") {
       kill(draft, action.to);
       relocate(draft, action.from, action.to);

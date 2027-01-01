@@ -7,5 +7,7 @@
  * 2. From 2026-12-31, an Ambusher cannot capture pawns.
  * 3. From 2026-12-31, an Ambusher can capture pawns again, but must stay where it captured one.
  * 4. From 2026-12-31, Vaulter replaces Stonewall. Games begun with Stonewall keep it.
+ * 5. From 2026-12-31, a Trickster trades places with a piece that is not a pawn, instead of sacrificing
+ *    any piece to take its tile.
  */
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;

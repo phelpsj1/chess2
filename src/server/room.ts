@@ -1,6 +1,6 @@
 import {
   type Action, applyAction, type Color, type Draft, draftOptions, type DraftType, type GameState,
-  finishingBlasts, getResult, legalActions, newGame,
+  finishingBlasts, getResult, legalActions, newGame, pastActions,
 } from "@/game";
 import { RULES_VERSION } from "@/game/rulesVersion";
 
@@ -121,6 +121,12 @@ const canonical = (action: unknown) =>
 export function findLegal(state: GameState, action: unknown): Action | null {
   const wanted = canonical(action);
   return [...legalActions(state), ...finishingBlasts(state)].find((legal) => canonical(legal) === wanted) ?? null;
+}
+
+/** The same for a game that was already played, which may have moves from before a rule changed. */
+export function findPlayed(state: GameState, action: unknown): Action | null {
+  const wanted = canonical(action);
+  return findLegal(state, action) ?? pastActions(state).find((past) => canonical(past) === wanted) ?? null;
 }
 
 export const isOver = (room: Room) =>

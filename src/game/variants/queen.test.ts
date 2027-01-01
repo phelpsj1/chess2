@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { checkers, getResult, isInCheck, legalActions } from "..";
+import { applyAction, checkers, getResult, isInCheck, legalActions, pastActions, toName } from "..";
 import { fromFen } from "../setup";
 import { act, at, isLegal, move, play, sq, targets } from "../testing/play";
-import type { Action } from "../types";
+import type { Action, GameState } from "../types";
 
 describe("Valkyrie", () => {
   const drafts = { w: { q: "valkyrie" }, b: { n: "outrider" } } as const;
@@ -26,45 +26,99 @@ describe("Valkyrie", () => {
 });
 
 describe("Trickster", () => {
-  const drafts = { w: { q: "trickster", r: "stonewall" } } as const;
-  const swap = (from: string, to: string): Action => ({
-    type: "swapSacrifice", from: sq(from), to: sq(to),
-  });
+  const drafts = { w: { q: "trickster", r: "stonewall" }, b: { q: "trickster" } } as const;
+  const swap = (from: string, to: string): Action => ({ type: "swap", from: sq(from), to: sq(to) });
+  const swaps = (state: GameState) =>
+    legalActions(state).flatMap((a) => (a.type === "swap" ? [`${toName(a.from)}${toName(a.to)}`] : []));
 
-  it("sacrifices a piece at any distance and takes its tile", () => {
+  it("trades places at any distance and loses nothing", () => {
     const next = act(fromFen("7k/8/8/6N1/8/3P4/8/K2Q4 w - - 9 1", drafts), swap("d1", "g5"));
     expect(at(next, "g5")).toEqual({ type: "q", color: "w" });
-    expect(at(next, "d1")).toBeNull();
-    expect(next.dead.w).toEqual(["n"]);
-    expect(next.lastCapture).toBeNull();
-    expect(next.halfmoves).toBe(0);
+    expect(at(next, "d1")).toEqual({ type: "n", color: "w" });
+    expect(next.dead).toEqual({ w: [], b: [] });
+    expect(next.turn).toBe("b");
   });
 
-  it("cannot sacrifice the king, itself or an enemy", () => {
-    const state = fromFen("7k/8/8/6n1/8/8/8/K2Q4 w - - 0 1", drafts);
-    expect(legalActions(state).filter((a) => a.type === "swapSacrifice")).toEqual([]);
+  it("works for Black too", () => {
+    const next = act(fromFen("3qk2r/8/8/8/8/8/8/K7 b k - 0 1", drafts), swap("d8", "h8"));
+    expect([at(next, "h8")?.type, at(next, "d8")?.type]).toEqual(["q", "r"]);
+    expect(next.castling.b.k).toBe(false);
   });
 
-  it("can sacrifice a flipped rook", () => {
+  it("only trades with its own pieces, never a pawn, the king or itself", () => {
+    const state = fromFen("7k/8/8/n5N1/8/3P4/8/KB1Q3R w - - 0 1", drafts);
+    expect(swaps(state).sort()).toEqual(["d1b1", "d1g5", "d1h1"]);
+    expect(swaps(fromFen("7k/P7/8/8/8/3P4/8/K2Q4 w - - 0 1", drafts))).toEqual([]);
+  });
+
+  it("cannot trade with a flipped rook", () => {
     let state = act(fromFen("7k/8/8/6R1/8/8/8/K2Q4 w - - 0 1", drafts), { type: "flip", from: sq("g5") });
-    state = act(play(state, "h8h7"), swap("d1", "g5"));
-    expect(at(state, "g5")).toEqual({ type: "q", color: "w" });
+    state = play(state, "h8h7");
+    expect(swaps(state)).toEqual([]);
   });
 
-  it("cannot leave its own king in check", () => {
-    // The queen is pinned on the file, and the knight is off it.
-    const state = fromFen("4r2k/8/8/8/8/8/4Q3/N3K3 w - - 0 1", drafts);
-    expect(isLegal(state, swap("e2", "a1"))).toBe(false);
+  it("may trade with another queen, which only uses the turn", () => {
+    const state = fromFen("7k/8/8/8/8/Q7/8/K2Q4 w - - 0 1", drafts);
+    const next = act(state, swap("d1", "a3"));
+    expect(next.board).toEqual(state.board);
+    expect(next.turn).toBe("b");
+  });
+
+  it("is no capture, and does not reset the 50-move count", () => {
+    const state = fromFen("7k/8/8/3r4/8/2B5/8/K2Q4 w - - 9 1", { w: { q: "trickster", b: "saint" } });
+    state.dead.w = ["r"];
+    state.lastCapture = { color: "w", type: "r" };
+    const next = act(state, swap("d1", "c3"));
+    expect(next.lastCapture).toBeNull();
+    expect(next.halfmoves).toBe(10);
+    expect(next.dead.w).toEqual(["r"]);
+    const last = act(fromFen("7k/8/8/6N1/8/8/8/K2Q4 w - - 99 1", drafts), swap("d1", "g5"));
+    expect(getResult(last).status).toBe("fiftyMove");
+  });
+
+  it("can repeat a position by swapping back and forth", () => {
+    let state = fromFen("6k1/8/8/8/8/8/1B6/K2Q4 w - - 0 1", drafts);
+    for (const [from, to] of [["d1", "b2"], ["b2", "d1"], ["d1", "b2"], ["b2", "d1"]]) {
+      state = act(state, swap(from, to));
+      state = play(state, at(state, "g8") ? "g8h7" : "h7g8");
+    }
+    expect(getResult(state).status).toBe("threefold");
+  });
+
+  it("ends castling with a rook that leaves its corner, and gives none to one that arrives", () => {
+    let state = fromFen("4k3/p7/8/8/8/8/8/R2QK2R w KQ - 0 1", drafts);
+    const { castling } = act(state, swap("d1", "h1"));
+    expect(castling.w).toEqual({ k: false, q: true });
+    state = play(act(state, swap("d1", "h1")), "a7a6");
+    state = act(state, swap("h1", "d1"));
+    expect(at(state, "h1")?.type).toBe("r");
+    state = play(state, "a6a5");
+    expect(isLegal(state, move("e1", "g1"))).toBe(false);
+  });
+
+  it("cannot leave its own king in check, but a pinned queen may swap, as her partner takes her place", () => {
+    const checked = fromFen("4r2k/8/8/8/8/8/8/N2QK3 w - - 0 1", drafts);
+    expect(isInCheck(checked, "w")).toBe(true);
+    expect(swaps(checked)).toEqual([]);
+    const pinned = fromFen("4r2k/8/8/8/8/8/4Q3/N3K3 w - - 0 1", drafts);
+    expect(at(act(pinned, swap("e2", "a1")), "e2")?.type).toBe("n");
   });
 
   it("does not give check by threatening to swap, but can swap into check", () => {
-    const state = fromFen("7k/8/8/8/8/N7/8/KQ6 b - - 0 1", drafts);
-    expect(isInCheck(state, "b")).toBe(false);
-    const next = act(fromFen("7k/8/8/8/N7/8/8/1Q4K1 w - - 0 1", drafts), swap("b1", "a4"));
-    expect(isInCheck(next, "b")).toBe(false);
-    const check = act(fromFen("7k/8/8/N7/8/8/8/KQ6 w - - 0 1", drafts), swap("b1", "a5"));
-    expect(isInCheck(check, "b")).toBe(false);
-    expect(isInCheck(act(fromFen("7k/8/8/8/7N/8/8/KQ6 w - - 0 1", drafts), swap("b1", "h4")), "b")).toBe(true);
+    const fen = (turn: string) => `7k/8/8/8/7N/8/8/KQ6 ${turn} - - 0 1`;
+    expect(isInCheck(fromFen(fen("b"), drafts), "b")).toBe(false);
+    expect(isInCheck(act(fromFen(fen("w"), drafts), swap("b1", "h4")), "b")).toBe(true);
+  });
+
+  it("no longer sacrifices, though a game that did still replays", () => {
+    const state = fromFen("7k/8/8/8/8/3P4/8/K2Q4 w - - 9 1", drafts);
+    const old: Action = { type: "swapSacrifice", from: sq("d1"), to: sq("d3") };
+    expect(isLegal(state, old)).toBe(false);
+    expect(pastActions(state)).toEqual([old]);
+    const next = applyAction(state, old);
+    expect(at(next, "d3")).toEqual({ type: "q", color: "w" });
+    expect(at(next, "d1")).toBeNull();
+    expect(next).toMatchObject({ dead: { w: ["p"] }, lastCapture: null, halfmoves: 0 });
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/feedback/route";
-import { type Draft, type GameState, newGame } from "@/game";
+import { applyAction, type Draft, type GameState, newGame } from "@/game";
 import { act, move, play, sq } from "@/game/testing/play";
 import { type FeedbackRequest, MAX_MESSAGE, readFeedback, toIssue } from "./feedback";
 import { FEEDBACK_PER_DAY, FEEDBACK_PER_HOUR } from "./limit";
@@ -36,6 +36,11 @@ describe("ticket", () => {
     const state = played();
     const json = issueFor(report(state)).body.match(/```json\n(.*)\n```/)![1];
     expect(JSON.parse(json)).toEqual({ drafts: state.drafts, log: state.log });
+  });
+
+  it("replays a Trickster's sacrifice from before it traded places", () => {
+    const state = applyAction(played(), { type: "swapSacrifice", from: sq("d8"), to: sq("h7") });
+    expect(issueFor(report(state)).body).toContain("queen swaps to h7");
   });
 
   it("describes special actions, flipped rooks and resigning", () => {

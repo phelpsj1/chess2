@@ -57,6 +57,8 @@ function describe(before: GameState, action: Action, after: GameState): Omit<Tur
       return { piece: "r", text: `${toName(action.from)} flips` };
     case "blast":
       return { piece: before.board[action.from]!.type, text: `${toName(action.from)} blasts` };
+    case "swap":
+      return { piece: "q", text: `swaps with ${toName(action.to)}` };
     case "swapSacrifice":
       return { piece: "q", text: `swaps to ${toName(action.to)}` };
     case "revive": {

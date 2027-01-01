@@ -88,6 +88,14 @@ describe("which film plays", () => {
     expect(filmBetween({ state: start }, { state: later })).toBeNull();
   });
 
+  it("keeps the old show for a Trickster's sacrifice in an older game", () => {
+    const state = fromFen("6k1/8/8/8/4P3/8/8/3Q2K1 w - - 0 1", { w: { q: "trickster" } });
+    const next = applyAction(state, { type: "swapSacrifice", from: fromName("d1"), to: fromName("e4") });
+    const film = filmBetween({ state }, { state: next })!;
+    expect(film.names).toEqual(["trickster sacrifice"]);
+    expect(standing(pose(film, 0, film.acts[0].seconds))).toEqual(expected(next));
+  });
+
   it("leaves out what a player who dropped the piece has already seen", () => {
     const { old, now } = playScene(SCENES.find(({ shows }) => shows[0] === "vaulter")!);
     expect(filmBetween(old, now, true)!.skips).toBeGreaterThan(0.4);

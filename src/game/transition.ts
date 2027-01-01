@@ -24,7 +24,7 @@ export function transition(state: GameState, action: Action): GameState {
   if (resolve) resolve(draft, action, state);
   else if (action.type === "move") resolveMove(draft, action.from, action.to);
 
-  const quiet = action.type === "move" && actor.type !== "p" && !draft.lastCapture;
+  const quiet = action.type === "swap" || (action.type === "move" && actor.type !== "p" && !draft.lastCapture);
   draft.halfmoves = quiet ? state.halfmoves + 1 : 0;
   // The same as the other player's turn, except that a finishing blast is played after the game is won
   draft.turn = other(actor.color);

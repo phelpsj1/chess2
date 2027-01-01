@@ -27,6 +27,15 @@ export function transitionIfLegal(state: GameState, action: Action): GameState |
   return boards.every((board) => isKingSafe(board, state.turn)) ? next : null;
 }
 
+/** Actions that earlier rules allowed here and the present ones do not. Never offered to a player. */
+export function pastActions(state: GameState): Action[] {
+  if (state.pending) return [];
+  return state.board
+    .flatMap((piece, from) =>
+      piece?.color === state.turn ? (variantOf(state, piece).pastActions?.(state, from) ?? []) : [])
+    .filter((action) => transitionIfLegal(state, action));
+}
+
 /** Every legal action by the pieces, ignoring whether the game is already drawn. */
 export function legalActionsIgnoringDraws(state: GameState): Action[] {
   return candidates(state).filter((action) => transitionIfLegal(state, action));

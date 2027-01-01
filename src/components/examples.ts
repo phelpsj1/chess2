@@ -91,9 +91,9 @@ export const EXAMPLES: Record<string, Example> = {
     caption: "All of a queen’s moves, and a knight’s jumps too.",
   },
   trickster: {
-    fen: "7k/8/8/4P3/8/8/2Q5/7K w - - 0 1", from: "b2", size: 5, piece: "c2",
-    action: { type: "swapSacrifice", from: at("c2"), to: at("e5") },
-    caption: "It gives up your own pawn to land on its tile, however far away.",
+    fen: "7k/8/8/4N3/8/8/2Q5/7K w - - 0 1", from: "b2", size: 5, piece: "c2",
+    action: { type: "swap", from: at("c2"), to: at("e5") },
+    caption: "It trades places with your own knight, however far away.",
   },
   regent: {
     fen: "8/7k/8/1r2n3/3Q4/2P5/4p3/7K w - - 0 1", from: "b2", size: 5, piece: "d4",
