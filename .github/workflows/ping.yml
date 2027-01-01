@@ -1,0 +1,23 @@
+name: Ping Claude about new suggestions
+
+# Claude's thread watches the pull request below, so a comment there starts its work on a new ticket at
+# once. An hourly check is the backup. Delete this file when suggestions are no longer handled live.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  ping:
+    if: contains(github.event.issue.labels.*.name, 'player feedback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Only the number. Strangers write the title and text, so those must never go in here.
+      - run: gh pr comment 42 --body "New player suggestion, ticket number $NUMBER."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
