@@ -84,6 +84,14 @@ describe("levels", () => {
     expect(times(fromFen("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"), level, move("a1", "a8"))).toBe(200);
   });
 
+  it.each(["medium", "hard"] as const)("%s has a Trickster give up a pawn to mate, but never for nothing", (level) => {
+    const sacrifice: Action = { type: "swapSacrifice", from: sq("c1"), to: sq("h7") };
+    const trickster = { w: { q: "trickster" } } as const;
+    expect(answer(fromFen("r6k/5ppP/8/6N1/8/8/8/1KQ5 w - - 0 1", trickster), level, 1)).toEqual(sacrifice);
+    const quiet = fromFen("4k3/pp6/8/8/8/8/PP6/3QK3 w - - 0 1", trickster);
+    for (let seed = 0; seed < 20; seed++) expect(answer(quiet, level, seed).type).not.toBe("swapSacrifice");
+  });
+
   it("only Easy can miss a mate for a capture", () => {
     const state = fromFen("6k1/5ppp/8/8/q7/1P6/8/3RK3 w - - 0 1");
     expect(times(state, "easy", move("b3", "a4"))).toBe(200);
@@ -107,7 +115,9 @@ describe("levels", () => {
   it("Hard plays as it did before there were levels", () => {
     const random = seeded(6);
     let state = newGame({ w: chooseDraft(random), b: chooseDraft(random) });
-    for (let turn = 0; turn < 12; turn++) state = applyAction(state, pick(random, legalActions(state)));
+    // Rules version 6 added `swapSacrifice` to what can be picked. Leaving it out keeps the same position.
+    const options = () => legalActions(state).filter(({ type }) => type !== "swapSacrifice");
+    for (let turn = 0; turn < 12; turn++) state = applyAction(state, pick(random, options()));
     // Written down from the version before. A change that makes Hard stronger may change them.
     const before = [move("e2", "e4"), move("f2", "a7"), move("f2", "a7"), move("c1", "d2")];
     expect([1, 2, 3, 4].map((seed) => answer(state, "hard", seed))).toEqual(before);

@@ -32,18 +32,23 @@ const ownPieces = (state: GameState, from: Square): Square[] => {
   );
 };
 
+const isPawn = (state: GameState, square: Square) => state.board[square]!.type === "p";
+
+/** A pawn dies when the queen trades places with it. Any other piece lives. */
 function swapActions(state: GameState, from: Square): Action[] {
   return ownPieces(state, from)
-    .filter((to) => state.board[to]!.type !== "p" && !state.board[to]!.flipped)
-    .map((to) => ({ type: "swap", from, to }));
+    .filter((to) => !state.board[to]!.flipped)
+    .map((to) => ({ type: isPawn(state, to) ? "swapSacrifice" : "swap", from, to }));
 }
 
 const trickster: Variant = {
   ...basic,
   name: "Trickster",
-  text: "May trade places with one of your other pieces, at any distance. Not with a pawn or the king.",
+  text: "May trade places with one of your other pieces, at any distance, but not the king. If it is a pawn, the pawn dies.",
   actions: (state, from) => [...basic.actions(state, from), ...swapActions(state, from)],
-  pastActions: (state, from) => ownPieces(state, from).map((to) => ({ type: "swapSacrifice", from, to })),
+  // Until rules version 5 it could sacrifice any of them, flipped rooks too
+  pastActions: (state, from) =>
+    ownPieces(state, from).filter((to) => !isPawn(state, to)).map((to) => ({ type: "swapSacrifice", from, to })),
   resolve(draft, action) {
     if (action.type === "move") resolveMove(draft, action.from, action.to);
     if (action.type === "swap") {

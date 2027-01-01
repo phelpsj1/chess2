@@ -50,6 +50,8 @@ Ambusher's number is from before it had to stay after capturing a pawn.
 Stonewall has since been replaced by Vaulter, which is not measured here.
 Trickster's number is from when it had to sacrifice a piece. Trading places instead did not measurably change it: 38% ± 7 in 220 games against Valkyrie and Regent, the same as the sacrifice in the same test (38% ± 6). Letting it swap with pawns too did not help either (39% ± 6).
 
+Since rules version 6 it may also trade places with a pawn, which dies. That did not measurably change its score either: 34% ± 6, against 37% ± 6 just before the change. Both are from 220 games against Valkyrie and Regent at 30 ms a turn, with the same drafts and openings. The computer gave up a pawn 45 times in those games and used the free swap 168 times.
+
 Some of this is how the computer plays: it does not plan around walls or sacrifices the way a person might.
 
 ## Next

@@ -92,10 +92,10 @@ describe("powers", () => {
     expect(named(after, start)).toEqual({ slides: ["h1 d1", "d1 h1"] });
   });
 
-  it("moves a Trickster onto the piece it gave up, in older games", () => {
+  it.each(["h2", "h1"])("moves a Trickster onto the pawn it gives up, or in older games any piece: %s", (to) => {
     const start = game({ q: "trickster" });
-    const after = applyAction(start, { type: "swapSacrifice", from: sq("d1"), to: sq("h2") });
-    expect(named(start, after)).toEqual({ slides: ["d1 h2"], vanish: ["h2"] });
+    const after = applyAction(start, { type: "swapSacrifice", from: sq("d1"), to: sq(to) });
+    expect(named(start, after)).toEqual({ slides: [`d1 ${to}`], vanish: [to] });
   });
 
   it("brings in the pawn a Scion leaves behind", () => {

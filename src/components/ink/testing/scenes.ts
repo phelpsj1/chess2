@@ -39,6 +39,7 @@ export const SCENES: Scene[] = [
   { shows: ["zealot"], fen: "6k1/5ppp/8/4q3/8/1P6/P4PPP/2B3K1 w - - 0 1", white: { b: "zealot" }, actions: [move("c1", "f8")] },
   { shows: ["valkyrie"], fen: "6k1/7p/3ppp2/3prp2/3ppp2/3Q4/PP3PP1/6K1 w - - 0 1", white: { q: "valkyrie" }, actions: [move("d3", "e5")] },
   { shows: ["trickster"], fen: "q5k1/5ppp/8/8/4N3/8/PP3PPP/3Q2K1 w - - 0 1", white: { q: "trickster" }, actions: [{ type: "swap", from: at("d1"), to: at("e4") }] },
+  { shows: ["trickster sacrifice"], fen: "q5k1/5ppp/8/8/4P3/8/PP3PPP/3Q2K1 w - - 0 1", white: { q: "trickster" }, actions: [{ type: "swapSacrifice", from: at("d1"), to: at("e4") }] },
   { shows: ["scion"], fen: "6k1/5ppp/8/4n3/3P4/8/PP3PP1/6K1 w - - 0 1", white: { p: "scion" }, actions: [move("d4", "e5")] },
   { shows: ["lancer"], fen: "6k1/5ppp/8/8/8/8/PP1P1PPP/6K1 w - - 0 1", white: { p: "lancer" }, actions: [move("d2", "d5")] },
   { shows: ["rogue"], fen: "6k1/5ppp/8/3P4/2r5/8/PP3PPP/6K1 w - - 0 1", white: { p: "rogue" }, actions: [move("d5", "c4")] },

@@ -9,5 +9,6 @@
  * 4. From 2026-12-31, Vaulter replaces Stonewall. Games begun with Stonewall keep it.
  * 5. From 2026-12-31, a Trickster trades places with a piece that is not a pawn, instead of sacrificing
  *    any piece to take its tile.
+ * 6. From 2027-01-01, a Trickster may also trade places with a pawn, and the pawn dies.
  */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 6;

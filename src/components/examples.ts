@@ -19,6 +19,8 @@ interface Example {
   piece: string;
   /** What it does. Leave it out for a power that is only about where the piece can go. */
   action?: Action;
+  /** Something else it can do there, played in turn with `action`. */
+  also?: Action;
   /** White's piece that was captured on the turn before. */
   lost?: PieceType;
   /** White pawns captured earlier. */
@@ -91,9 +93,10 @@ export const EXAMPLES: Record<string, Example> = {
     caption: "All of a queen’s moves, and a knight’s jumps too.",
   },
   trickster: {
-    fen: "7k/8/8/4N3/8/8/2Q5/7K w - - 0 1", from: "b2", size: 5, piece: "c2",
+    fen: "7k/8/8/4N3/8/5P2/2Q5/7K w - - 0 1", from: "b2", size: 5, piece: "c2",
     action: { type: "swap", from: at("c2"), to: at("e5") },
-    caption: "It trades places with your own knight, however far away.",
+    also: { type: "swapSacrifice", from: at("c2"), to: at("f3") },
+    caption: "It trades places with your own knight, however far away. It can with the pawn too, but then the pawn dies.",
   },
   regent: {
     fen: "8/7k/8/1r2n3/3Q4/2P5/4p3/7K w - - 0 1", from: "b2", size: 5, piece: "d4",
@@ -122,7 +125,7 @@ export interface Diagram {
 
 /** Works out a power's diagram by asking the rules engine, so that it always shows the real rules. */
 export function diagramFor(type: DraftType, power: string): Diagram {
-  const { fen, from, size, piece, action, lost, deadPawns = 0, caption } = EXAMPLES[power];
+  const { fen, from, size, piece, action, also, lost, deadPawns = 0, caption } = EXAMPLES[power];
   const square = at(piece);
   const position = (id: string): GameState => {
     const state = fromFen(fen, { w: { [type]: id } as Partial<Draft> });
@@ -140,7 +143,7 @@ export function diagramFor(type: DraftType, power: string): Diagram {
   const corner = at(from);
   const tiles = Array.from({ length: size * size }, (_, i) =>
     corner + (size - 1 - Math.floor(i / size)) * 8 + (i % size));
-  const shown = action ? [action] : legalActions(before).filter((a) =>
+  const shown = action ? [action, ...(also ? [also] : [])] : legalActions(before).filter((a) =>
     a.type === "move" && a.from === square && added.has(a.then ?? a.to) && tiles.includes(a.then ?? a.to));
   // Spread out over them, so that they are not all in one direction
   const some = shown.filter((_, i) => i % Math.ceil(shown.length / MAX_PLAYS) === 0);

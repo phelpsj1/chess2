@@ -12,24 +12,27 @@ describe("example diagrams", () => {
   });
 
   it.each(ALL)("%s shows something only that power can do", (id, type) => {
-    const { before, after, added, tiles, piece } = diagramFor(type, id);
+    const { before, after, added, tiles, piece, plays } = diagramFor(type, id);
     expect(before.board[piece]).toMatchObject({ type, color: "w" });
     expect(tiles).toContain(piece);
     if (!after) {
       expect([...added].filter((tile) => tiles.includes(tile))).not.toEqual([]);
       return;
     }
-    const { action } = EXAMPLES[id];
+    const { action, also } = EXAMPLES[id];
     expect(isLegal(before, action!)).toBe(true);
+    if (also) expect(isLegal(before, also)).toBe(true);
     // With a basic piece the same action is impossible or ends differently
     const plain: GameState = { ...before, drafts: { ...before.drafts, w: { ...before.drafts.w, [type]: "basic" } } };
     const same = isLegal(plain, action!) &&
       JSON.stringify(applyAction(plain, action!).board) === JSON.stringify(after.board);
     expect(same).toBe(false);
     // Everything that changes is in view
-    before.board.forEach((old, tile) => {
-      if (JSON.stringify(old) !== JSON.stringify(after.board[tile])) expect(tiles).toContain(tile);
-    });
+    for (const play of plays) {
+      before.board.forEach((old, tile) => {
+        if (JSON.stringify(old) !== JSON.stringify(play.after.board[tile])) expect(tiles).toContain(tile);
+      });
+    }
   });
 
   it.each(ALL)("%s plays its power", (id, type) => {

@@ -46,7 +46,10 @@ export type Action =
   | { type: "blast"; from: Square }
   /** Trickster: the queen on `from` and the piece on `to` trade places. */
   | { type: "swap"; from: Square; to: Square }
-  /** What Trickster did before it swapped. Only in games from then, which still have to replay. */
+  /**
+   * Trickster: the queen goes to `to`, and the pawn there dies. In games from before `swap` it can be any
+   * piece but the king, and those still have to replay.
+   */
   | { type: "swapSacrifice"; from: Square; to: Square }
   /** One bishop, or two when reviving a queen. */
   | { type: "revive"; bishops: Square[] }

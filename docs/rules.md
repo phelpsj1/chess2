@@ -72,10 +72,11 @@ How to read this file:
 - Rule: May also move as a basic knight.
 
 ### Trickster
-- Rule: As a move, may trade places with one of your own pieces at any distance. Nothing is lost.
-- Ruling: Never with the king, a pawn or a flipped rook. With pawns, a queen on the 7th rank could put a pawn one step from promotion in a single turn.
+- Rule: As a move, may trade places with one of your own pieces at any distance. Nothing is lost, unless it is a pawn: then the pawn dies.
+- Ruling: Never with the king or a flipped rook.
+- Ruling: With a pawn, the queen lands on the pawn's tile and her old tile is left empty. Any of your pawns will do, also one that just made its long first step. She gets none of a pawn's rights: no long first step, no promotion, and she cannot be taken en passant.
 - Ruling: The swap attacks nothing, so threatening it gives no check, though the position after it can. Your own king must be safe afterwards.
-- Ruling: It is not a capture, sacrifice or revive. No powers trigger, and a Saint can no longer revive a piece captured before it.
+- Ruling: With any other piece it is not a capture, sacrifice or revive. With a pawn it is a sacrifice, not a capture: the pawn counts as dead, so a Garrison can bring it back later, but a Saint cannot. Either way no powers trigger, and a Saint can no longer revive a piece captured before it.
 - Ruling: A rook swapped off its home corner can no longer castle, and a rook swapped onto a corner cannot either.
 - Ruling: It may trade places with another queen. The board stays the same and the turn is used.
 
@@ -96,14 +97,14 @@ How to read this file:
 - **Castling:** Allowed with any rook variant under normal rules, unless the rook was revived.
 - **Promotion:** To your drafted variant of queen, rook, bishop or knight.
 - **Draft:** Both players pick in secret, then picks are revealed together. Both may pick the same variants.
-- **Draws:** Threefold repetition and the 50-move rule apply. Any sacrifice or revive resets the 50-move count. A Trickster swap does not. Both draws are automatic. There is no automatic draw for having too few pieces to mate.
+- **Draws:** Threefold repetition and the 50-move rule apply. Any sacrifice or revive resets the 50-move count. A Trickster swap does not, unless a pawn dies. Both draws are automatic. There is no automatic draw for having too few pieces to mate.
 - **Draw offers:** Either player may offer a draw at any time, and the game is drawn if the opponent accepts. An offer stands until the opponent declines it or plays a move. A player who has offered must play a move before offering again.
 - **Repetition:** Positions match only if the board, turn, castling rights, en passant, unmoved pawns, dead pieces and any available revive all match.
 
 ## Retired powers
 
 - **Stonewall (rook), until 2026-12-31:** Could spend a turn to flip upside down for good. A flipped rook blocks movement, attacks nothing, cannot move, castle or be taken, and survives every blast. Its owner cannot swap it with Trickster. It can no longer be drafted, but games begun with it keep these rules, and flips and flipped rooks count for repetition, the 50-move rule and stalemate there.
-- **Trickster (queen), its power until 2026-12-31:** Could sacrifice any of your own pieces except the king and take its tile, at any distance. Games begun then use the new power from now on, and sacrifices already made still replay.
+- **Trickster (queen), its power until 2026-12-31:** Could sacrifice any of your own pieces except the king and take its tile, at any distance. For a short time after that it could not trade places with a pawn at all. Games begun under either use the new power from now on, and sacrifices already made still replay.
 
 ## Watch in playtesting
 

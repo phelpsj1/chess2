@@ -38,9 +38,9 @@ describe("ticket", () => {
     expect(JSON.parse(json)).toEqual({ drafts: state.drafts, log: state.log });
   });
 
-  it("replays a Trickster's sacrifice from before it traded places", () => {
-    const state = applyAction(played(), { type: "swapSacrifice", from: sq("d8"), to: sq("h7") });
-    expect(issueFor(report(state)).body).toContain("queen swaps to h7");
+  it("replays a Trickster's sacrifice from before only pawns died", () => {
+    const state = applyAction(played(), { type: "swapSacrifice", from: sq("d8"), to: sq("h8") });
+    expect(issueFor(report(state)).body).toContain("queen sacrifices h8");
   });
 
   it("describes special actions, flipped rooks and resigning", () => {

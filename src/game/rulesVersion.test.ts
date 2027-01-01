@@ -27,5 +27,5 @@ function fingerprint(): string {
 
 it("the version goes up whenever the rules change", () => {
   // If this fails because the rules changed: raise RULES_VERSION, note why there, and update this line.
-  expect({ version: RULES_VERSION, rules: fingerprint() }).toEqual({ version: 5, rules: "f71bf9ff41ae" });
+  expect({ version: RULES_VERSION, rules: fingerprint() }).toEqual({ version: 6, rules: "d991741fe51b" });
 });

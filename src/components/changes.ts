@@ -18,6 +18,16 @@ export interface ChangeDay {
  */
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: "2027-01-01",
+    changes: [
+      {
+        kind: "Rules",
+        rulesVersion: 6,
+        text: "Trickster can now trade places with one of your pawns too, at any distance, but the pawn dies. Trading with any other piece still costs nothing. A player suggested this.",
+      },
+    ],
+  },
+  {
     date: "2026-12-31",
     changes: [
       {
