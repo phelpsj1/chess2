@@ -5,7 +5,7 @@ import { move, sq } from "../src/game/testing/play";
 import { Board, startLocal, startOnline } from "./helpers";
 
 const PLAIN: Draft = { p: "lancer", r: "bastion", n: "ambusher", b: "pastor", q: "trickster" };
-const PREMOVE_COLOR = "rgba(122, 82, 196, 0.6)";
+const PREMOVE_COLOR = "rgba(222, 66, 56, 0.62)";
 
 const line = (board: Board) => board.page.getByTestId("premove");
 const turns = (board: Board) => board.page.getByTestId("moves").getByRole("button");
@@ -22,6 +22,10 @@ async function expectNoPremove(board: Board) {
   await expect(line(board)).toBeEmpty();
   await expect.poll(() => board.page.getByTestId("board").innerHTML()).not.toContain(PREMOVE_COLOR);
 }
+
+/** The tiles marked as ones the picked up piece could go to. */
+const offered = (board: Board) => board.page.locator("[data-square]").evaluateAll((tiles) =>
+  tiles.filter((el) => el.outerHTML.includes("radial-gradient")).map((el) => el.getAttribute("data-square")!).sort());
 
 /** Everything a page sends to the room from now on. */
 function sent(page: Page): string[] {
@@ -43,7 +47,8 @@ test.describe("online", () => {
     const asked: string[] = [];
     black.page.on("request", (request) => asked.push(request.url() + (request.postData() ?? "")));
     await setPremove(black, "e7", "e5");
-    await black.expectPiece("e7", "bP");
+    await black.expectPiece("e5", "bP"); // shown there already
+    await black.expectEmpty("e7");
     await black.page.waitForTimeout(1_000);
     expect(posts).toEqual([]);
     expect(asked.join()).not.toMatch(/premove|e7|"from":52/i);
@@ -87,7 +92,7 @@ test.describe("online", () => {
     await black.play("d7d5");
     await expect(white.headline()).toHaveText("Your turn");
     await setPremove(black, "d8", "d5");
-    await black.expectPiece("d5", "bP");
+    await black.expectPiece("d5", "bQ");
     await white.play("e4d5");
     await white.expectPiece("d5", "bQ");
     await expect(turns(black)).toHaveText(["e4", "d5", "exd5", "xd5"]);
@@ -105,6 +110,8 @@ test.describe("online", () => {
     await black.press("Cancel");
     await expectNoPremove(black);
     await setPremove(black, "e7", "e5");
+    await black.press("Cancel");
+    await black.expectPiece("e7", "bP");
     await setPremove(black, "a7", "a6");
     expect(await isMarked(black, "e7")).toBe(false);
     await white.play("e2e4");
@@ -120,6 +127,58 @@ test.describe("online", () => {
     await expectNoPremove(black);
     await black.press("Back to the game");
     await expectNoPremove(black);
+  });
+
+  test("several premoves play one after another, and a right click takes them back", async ({ browser }) => {
+    const { white, black } = await startOnline(browser);
+    const posts = sent(black.page);
+    await black.tap("g8");
+    await expect.poll(() => offered(black)).toEqual(["e7", "f6", "h6"]);
+    await black.tap("f6");
+    await black.tap("f6"); // from where it will be
+    await black.tap("g4");
+    await black.tap("e7");
+    await expect.poll(() => offered(black)).toEqual(["d6", "e4", "e5", "e6", "f6"]);
+    await black.tap("e5");
+    await expect(line(black)).toContainText("3 premoves set");
+    for (const [tile, piece] of [["g4", "bN"], ["e5", "bP"]]) await black.expectPiece(tile, piece);
+    await white.play("a2a3");
+    await expect(turns(white)).toHaveText(["a3", "f6"]);
+    await expect(line(black)).toContainText("2 premoves set");
+    await black.expectPiece("g4", "bN");
+    await white.play("b2b3");
+    await expect(turns(white)).toHaveText(["a3", "f6", "b3", "g4"]);
+    await expect(line(black)).toContainText("Premove set: e7 to e5");
+
+    await black.tile("c4").click({ button: "right" });
+    await expectNoPremove(black);
+    await black.expectPiece("e7", "bP");
+    await white.play("c2c3");
+    await expect(black.headline()).toHaveText("Your turn");
+    await black.page.waitForTimeout(600);
+    expect(posts).toHaveLength(2);
+  });
+
+  test("one that turns out illegal takes the later ones with it", async ({ browser }) => {
+    const { white, black } = await startOnline(browser);
+    await setPremove(black, "e7", "d6");
+    await black.tap("a7");
+    await black.tap("a6");
+    await expect(line(black)).toContainText("2 premoves set");
+    await white.play("e2e4");
+    await expect(black.headline()).toHaveText("Your turn");
+    await expectNoPremove(black);
+    for (const tile of ["a7", "e7"]) await black.expectPiece(tile, "bP");
+    await black.play("a7a5"); // and the player moves as usual
+  });
+
+  test("a tile the piece can never reach only lets go of it", async ({ browser }) => {
+    const { black } = await startOnline(browser);
+    await setPremove(black, "a7", "a6");
+    await black.tap("g8");
+    await black.tap("g5");
+    await expect.poll(() => offered(black)).toEqual([]);
+    await expect(line(black)).toContainText("Premove set: a7 to a6");
   });
 
   test("a premove survives a lost connection, but not the player's own move being refused", async ({ browser }) => {
@@ -205,11 +264,10 @@ test.describe("against the computer", () => {
     for (const tile of ["h2", "g3"]) await board.tile(tile).hover();
     await page.mouse.up();
     await expect(line(board)).toContainText("Premove set: h1 to g3");
-    await board.expectPiece("h1", "wN");
     await answer(move("c3", "d2"));
     await expect(page.getByTestId("board")).toHaveAttribute("data-film", "capture");
     await expect(line(board)).toContainText("Premove set");
-    await board.expectPiece("h1", "wN");
+    await expect(board.headline()).toHaveText("Your turn");
     await board.expectPiece("g3", "wN");
     await expect(board.headline()).toHaveText("Black to move");
     await expectNoPremove(board);
@@ -227,15 +285,28 @@ test.describe("against the computer", () => {
     await board.play("h1f2");
   });
 
-  test("a promotion opens the choice", async ({ page }) => {
+  test("a promotion is chosen when it is set @phone", async ({ page }) => {
     const { board, answer } = await againstComputer(page, position("7k/P7/8/8/5b2/8/8/KN6 b - - 0 1"), "w");
-    await setPremove(board, "a7", "a8");
-    await answer(move("f4", "e3"));
-    await expect(page.getByRole("button", { name: /rook/i })).toBeVisible();
-    await board.expectPiece("a7", "wP");
+    await board.tap("a7");
+    await board.tap("a8");
     await board.press(/queen/i);
+    await expect(line(board)).toContainText("Premove set: a7 to a8");
+    await board.expectPiece("a8", "wQ");
+    await answer(move("f4", "e3"));
+    await expect(board.headline()).toHaveText("Black to move");
     await board.expectPiece("a8", "wQ");
     await expectNoPremove(board);
+  });
+
+  test("a promotion can still be chosen once the turn has come", async ({ page }) => {
+    const { board, answer } = await againstComputer(page, position("7k/P7/8/8/5b2/8/8/KN6 b - - 0 1"), "w");
+    await board.tap("a7");
+    await board.tap("a8");
+    await answer(move("f4", "e3"));
+    await expect(board.headline()).toHaveText("Your turn");
+    await board.press(/queen/i);
+    await board.expectPiece("a8", "wQ");
+    await expect(board.headline()).toHaveText("Black to move");
   });
 
   test("a capture that may return home asks which", async ({ page }) => {
@@ -257,7 +328,7 @@ test.describe("against the computer", () => {
     await answer({ type: "revive", bishops: [sq("c8"), sq("f8")] });
     await expect(board.headline()).toHaveText("Choose where your opponent’s queen returns");
     await page.waitForTimeout(2_500);
-    await board.expectPiece("a2", "wP");
+    await board.expectPiece("a4", "wP");
     await expect(line(board)).toContainText("Premove set");
     await board.tap("c8");
     await board.expectPiece("c8", "bQ");
@@ -296,8 +367,6 @@ test.describe("against the computer", () => {
     await expect(page.getByTestId("board").locator("svg path[marker-end]")).toHaveCount(1);
     await expect(line(board)).toContainText("Premove set");
     await board.press("Done");
-    await board.tile("c4").click({ button: "right" });
-    await expect(line(board)).toContainText("Premove set");
     await answer(move("e2", "e4"));
     await board.expectPiece("e5", "bP");
   });
@@ -317,6 +386,7 @@ test.describe("against the computer", () => {
     const board = new Board(page);
     await setPremove(board, "a7", "a6");
     await board.expectPiece("a6", "bP");
+    await expect(turns(board)).toHaveCount(2);
     await expect(turns(board)).toHaveCount(3);
     await expect(board.headline()).toHaveText("Your turn");
   });
@@ -359,7 +429,7 @@ test("a premove is dragged by finger @phone", async ({ page, isMobile }) => {
   }
   await touch("touchEnd", []);
   await expect(line(board)).toContainText("Premove set: e7 to e5");
-  await board.expectPiece("e7", "bP");
-  await answer(move("e2", "e4"));
   await board.expectPiece("e5", "bP");
+  await answer(move("e2", "e4"));
+  await expect(turns(board)).toHaveText(["e4", "e5"]);
 });

@@ -14,7 +14,7 @@ import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
 import type { MarkColor } from "./marks";
-import { landing, movesBetween } from "./premove";
+import { landing, movesBetween, type Premove, premovesFrom } from "./premove";
 import { useMarks } from "./useMarks";
 import { usePremove } from "./usePremove";
 import { useStartAtTop } from "./useStartAtTop";
@@ -40,8 +40,8 @@ function touched(action: Action | null): Square[] {
 const fill = (color: string): string => `linear-gradient(${color}, ${color})`;
 const LAST = fill("rgb(214 178 54 / 0.35)");
 const SELECTED = fill("rgb(214 178 54 / 0.7)");
-/** A move lined up for the next turn, and the piece picked up for one. */
-const PREMOVE = fill("rgb(122 82 196 / 0.6)");
+/** A move lined up for a later turn. */
+const PREMOVE = fill("rgb(222 66 56 / 0.62)");
 const DANGER = fill("rgb(200 48 48 / 0.45)");
 const PICKABLE = fill("rgb(20 130 110 / 0.55)");
 const MOVE_DOT = "radial-gradient(circle, rgb(16 60 52 / 0.55) 21%, transparent 23%)";
@@ -117,12 +117,14 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
   const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
   const [feedbackAsked, setFeedbackAsked] = useState(0);
   const [inFilm, setInFilm] = useState(false);
-  const { premove, premoving, setPremove, cancelPremove } = usePremove({
-    state, viewer, open: !past && !over && !review, ready: !busy && !inFilm, onTurn: tryMove,
+  const { premoves, seen, premoving, addPremove, cancelPremoves } = usePremove({
+    state, viewer, open: !past && !over && !review, ready: !busy && !inFilm, onTurn: playPremove,
   });
+  /** What the board shows. Pieces already stand where the premoves will take them. */
+  const onBoard = past ? shown : seen;
   /** Whose pieces can be picked up now, to move them or to line up a move. */
-  const mover = canAct && !state.pending ? state.turn : premoving ? viewer : null;
-  const own = (square: Square) => mover !== null && state.board[square]?.color === mover;
+  const mover: Color | null = canAct && !state.pending ? state.turn : premoving ? (viewer as Color) : null;
+  const own = (square: Square) => mover !== null && seen.board[square]?.color === mover;
   // A piece picked up during the opponent's turn stays so in the next one, unless it was taken
   const selected = chosen !== null && own(chosen) ? chosen : null;
   // The server can refuse the last move, or a new game can begin
@@ -135,7 +137,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
-  useHoldRefresh(past || drawn || selected !== null || premove !== null || choices.length > 0 || unconfirmed !== null || inFilm);
+  useHoldRefresh(past || drawn || selected !== null || premoves.length > 0 || choices.length > 0 || unconfirmed !== null || inFilm);
 
   function select(square: Square | null) {
     setSelected(square);
@@ -162,12 +164,42 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
       play(matches[0]);
       return true;
     }
-    if (matches.length > 1) {
-      select(from);
-      setChoices(matches);
-      setDrawing(false); // a premove can get here while marking the board
-    }
+    if (matches.length > 1) ask(from, matches);
     return false;
+  }
+
+  function ask(from: Square, moves: MoveAction[]) {
+    select(from);
+    setChoices(moves);
+    setDrawing(false); // a premove can get here while marking the board
+  }
+
+  function playPremove({ from, to, promotion }: Premove): boolean {
+    const matches = movesBetween(actions, from, to).filter((move) => move.promotion === promotion);
+    if (matches.length > 1) ask(from, matches);
+    if (matches.length !== 1) return false;
+    dropped.current = matches[0]; // the board already shows it there
+    onAction(matches[0]); // not `play`, which would let go of a piece picked up for the next premove
+    return true;
+  }
+
+  /** Lines up a move from one tile to another, or asks what the pawn becomes. */
+  function tryPremove(from: Square, to: Square) {
+    const matches = premovesFrom(seen, from).filter((move) => move.to === to);
+    if (matches.length > 1) return ask(from, matches.map((move) => ({ type: "move", ...move })));
+    select(null);
+    if (matches.length === 1) addPremove(matches[0]);
+  }
+
+  function pickPromotion(move: MoveAction) {
+    if (premoving) {
+      addPremove({ from: move.from, to: move.to, promotion: move.promotion });
+      return select(null);
+    }
+    // The player's turn can begin while a premove's choice is open
+    const legal = movesBetween(actions, move.from, move.to).find((a) => a.promotion === move.promotion);
+    if (legal) play(legal);
+    else select(null);
   }
 
   function clickSquare(square: Square) {
@@ -177,16 +209,13 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
     if (canAct && state.pending) {
       const pick = actions.find((a) => a.type === "chooseReviveTile" && a.tile === square);
       if (pick) play(pick);
-      else cancelPremove();
+      else cancelPremoves();
       return;
     }
-    if (premove) {
-      cancelPremove();
-      return select(own(square) && square !== premove.from ? square : null);
-    }
-    if (premoving && selected !== null) {
-      setPremove(selected, square);
-      return select(null);
+    if (premoving) {
+      if (selected !== null && landingTiles.has(square)) return tryPremove(selected, square);
+      if (selected === null && !own(square)) cancelPremoves();
+      return select(own(square) && square !== selected ? square : null);
     }
     if (swapping) {
       const swap = actions.find(
@@ -203,9 +232,11 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
   const landingTiles = new Set(
     selected === null || swapping
       ? []
+      : premoving
+      ? premovesFrom(seen, selected).map((move) => move.to)
       : actions.flatMap((a) => (a.type === "move" && a.from === selected ? [landing(a)!] : [])),
   );
-  const promotions = canAct ? choices.filter(isPromotion) : [];
+  const promotions = mover ? choices.filter(isPromotion) : [];
   const specials = actions.filter((a) =>
     a.type === "revive"
       ? selected !== null && a.bishops.includes(selected)
@@ -222,14 +253,14 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
     for (const square of squares) (layers[toName(square)] ??= []).push(layer);
   };
   if (!unconfirmed) {
-    for (const square of landingTiles) paint([square], state.board[square] ? CAPTURE_RING : MOVE_DOT);
+    for (const square of landingTiles) paint([square], seen.board[square] ? CAPTURE_RING : MOVE_DOT);
   }
   if (state.pending) paint(state.pending.tiles, PICKABLE);
   if (canFinish) paint(finishers.flatMap(touched), PICKABLE);
   if (swapping) paint(swaps, PICKABLE);
   if (unconfirmed?.type === "revive") paint(unconfirmed.bishops, PICKABLE);
-  if (selected !== null) paint([selected], premoving ? PREMOVE : SELECTED);
-  if (premove) paint([premove.from, premove.to], PREMOVE);
+  if (selected !== null) paint([selected], SELECTED);
+  paint(new Set(premoves.flatMap(({ from, to }) => [from, to])), PREMOVE);
   if (unconfirmed?.type === "blast") {
     paint(blastArea(unconfirmed.from, radiusOf(state, unconfirmed.from)!), DANGER);
   }
@@ -248,8 +279,8 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
   ].map(({ from, to, color }) => ({ startSquare: from, endSquare: to, color: ARROW[color] }));
 
   const position: PositionDataType = {};
-  shown.board.forEach((piece, square) => {
-    if (piece) position[toName(square)] = { pieceType: boardCode(shown, piece) };
+  onBoard.board.forEach((piece, square) => {
+    if (piece) position[toName(square)] = { pieceType: boardCode(onBoard, piece) };
   });
 
   return (
@@ -261,6 +292,13 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
           className="relative mb-4 select-none"
           onContextMenu={(event) => event.preventDefault()}
           {...handlers}
+          onPointerDown={(event) => {
+            // The right button takes back premoves before it draws anything
+            if (event.button === 2 && premoves.length > 0) {
+              cancelPremoves();
+              select(null);
+            } else handlers.onPointerDown(event);
+          }}
         >
           <Coordinates near={near} />
           <Chessboard
@@ -279,22 +317,21 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
               canDragPiece: ({ square }) => square !== null && own(fromName(square)),
               onPieceDrag: ({ square }) => {
                 clear();
-                cancelPremove();
                 if (square) select(fromName(square));
               },
               onPieceDrop: ({ sourceSquare, targetSquare }) => {
                 if (targetSquare === null) return false;
                 const [from, to] = [fromName(sourceSquare), fromName(targetSquare)];
                 if (!premoving) return tryMove(from, to, true);
-                setPremove(from, to);
-                if (from !== to) select(null);
-                return false; // the piece stays on its real tile
+                if (from !== to) tryPremove(from, to);
+                return false; // the new position puts it there
               },
               onSquareClick: ({ square }) => clickSquare(fromName(square)),
             }}
           />
           <MoveAnimation
             shown={shown}
+            onBoard={onBoard}
             near={near}
             dropped={dropped}
             ended={past ? null : (ended ?? null)}
@@ -309,9 +346,9 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
               moves={promotions}
               at={promotions[0].to}
               near={near}
-              color={state.turn}
-              draft={state.drafts[state.turn]}
-              onPick={play}
+              color={mover!}
+              draft={state.drafts[mover!]}
+              onPick={pickPromotion}
               onCancel={() => select(null)}
             />
           )}
@@ -320,14 +357,18 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
         </div>
         {/* The premove line stands in for the dead pieces, so that nothing on the page moves. */}
         <div className="relative">
-          <div className={premove ? "invisible" : undefined}><DeadPieces state={shown} color={near} /></div>
+          <div className={premoves.length > 0 ? "invisible" : undefined}><DeadPieces state={shown} color={near} /></div>
           <div role="status" data-testid="premove" className="absolute inset-0 flex items-center gap-3 text-sm">
-            {premove && (
+            {premoves.length > 0 && (
               <>
-                <span>Premove set: {toName(premove.from)} to {toName(premove.to)}</span>
+                <span>
+                  {premoves.length === 1
+                    ? `Premove set: ${toName(premoves[0].from)} to ${toName(premoves[0].to)}`
+                    : `${premoves.length} premoves set`}
+                </span>
                 <button
                   className="-my-3 cursor-pointer px-2 py-3 font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-accent"
-                  onClick={cancelPremove}
+                  onClick={cancelPremoves}
                 >
                   Cancel
                 </button>
@@ -372,7 +413,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, busy, on
             <button className="btn" onClick={clear}>Clear</button>
           </div>
         )}
-        {canAct && !drawing && <ActionPanel
+        {canAct && !premoving && !drawing && <ActionPanel
           state={state}
           selected={selected}
           swapping={swapping}

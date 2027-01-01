@@ -20,6 +20,8 @@ const ABOVE = 1.3;
 interface Props {
   /** The position on the board. */
   shown: GameState;
+  /** What the board shows for it, which has premoves carried out. */
+  onBoard: GameState;
   /** How the players ended the game themselves, while the board shows its last position. */
   ended: Ended;
   near: Color;
@@ -34,7 +36,7 @@ interface Props {
  * position, so moves can be made while this runs. Plain moves, and all moves back, are a slide. The
  * rest is a film drawn in ink.
  */
-export function MoveAnimation({ shown, ended, near, dropped, onFilm }: Props) {
+export function MoveAnimation({ shown, onBoard, ended, near, dropped, onFilm }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const kings = useRef<HTMLDivElement>(null);
   const last = useRef({ state: shown, ended });
@@ -73,7 +75,7 @@ export function MoveAnimation({ shown, ended, near, dropped, onFilm }: Props) {
       const [path, ...others] = motion.slides;
       motion.slides = path && path[0] === path.at(-1) ? [path.slice(1), ...others] : others;
     }
-    stop.current = play(layer.current!, motion, old.state, shown, near);
+    stop.current = play(layer.current!, motion, old.state, shown, onBoard, near);
     // Only a new position on the board, or the end of the game, starts anything
   }, [shown, ended, near]);
 
@@ -158,7 +160,7 @@ const sameBoard = (a: GameState, b: GameState) => {
 };
 
 /** Slides copies of the pieces, and fades the ones that come and go. Returns what ends it at once. */
-function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState, near: Color): () => void {
+function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState, onBoard: GameState, near: Color): () => void {
   const board = layer.parentElement!;
   const running: Animation[] = [];
   const pieceOn = (square: Square) =>
@@ -194,6 +196,13 @@ function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState
     return piece && piece.dataset.piece === oldCodes[square] ? [{ square, element: copy(piece) }] : [];
   });
 
+  /** A piece of the new position. Null if a premove has put another one there, or taken it away. */
+  const nowCodes = codes(now);
+  const newPieceOn = (square: Square) => {
+    const piece = pieceOn(square);
+    return piece?.dataset.piece === nowCodes[square] ? piece : null;
+  };
+
   const slideTime = (path: Square[]) => SLIDE_MS + (path.length - 2) * EXTRA_LEG_MS;
   /** When a sliding piece gets to a tile, or the end of the slides if none stops there. */
   const reachedAt = (square: Square) => {
@@ -217,7 +226,7 @@ function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState
       });
     }
     for (const square of motion.appear) {
-      const piece = pieceOn(square);
+      const piece = newPieceOn(square);
       if (piece) {
         animate(piece, [{ opacity: 0, transform: "scale(0.6)" }, { opacity: 1, transform: "none" }], {
           duration: FADE_MS,
@@ -226,7 +235,7 @@ function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState
       }
     }
     for (const square of motion.flips) {
-      const piece = pieceOn(square);
+      const piece = newPieceOn(square);
       if (piece) {
         animate(piece, [{ transform: "rotate(-180deg)" }, { transform: "none" }], {
           duration: SLIDE_MS + EXTRA_LEG_MS,
@@ -236,7 +245,7 @@ function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState
     }
     for (const path of motion.slides) {
       const target = path.at(-1)!;
-      const piece = pieceOn(target);
+      const piece = newPieceOn(target);
       if (!piece) continue;
       const end = spot(target);
       const frames = path.map((square) => {
@@ -253,9 +262,9 @@ function play(layer: HTMLElement, motion: Motion, old: GameState, now: GameState
   }
 
   // The board puts the pieces in place slightly later. Watching for it starts this before they are painted.
-  const nowCodes = codes(now);
+  const boardCodes = codes(onBoard);
   const ready = () =>
-    nowCodes.every((code, square) => (pieceOn(square)?.dataset.piece ?? null) === code);
+    boardCodes.every((code, square) => (pieceOn(square)?.dataset.piece ?? null) === code);
   const watcher = new MutationObserver(() => {
     if (!ready()) return;
     watcher.disconnect();

@@ -60,7 +60,7 @@ The example diagrams on the draft screen and the page of all powers come from `s
 
 Players can draw arrows and mark tiles (`src/components/useMarks.ts`), by right mouse button or the pencil button. Marks are private: they stay in the browser and are never sent to the server.
 
-A premove (`src/components/usePremove.ts`) is a from and a to tile, kept in the browser and never sent before it is played. It is checked against `legalActions` only when the player's turn has come, after the film of the opponent's move and a short pause. `GameScreen` needs `busy` while a request is on its way, or a premove played then would be lost.
+Premoves (`src/components/usePremove.ts`) work like on chess.com: a line of from and to tiles, one for each coming turn, kept in the browser and never sent before they are played. `premovesFrom` in `premove.ts` finds the tiles to offer by asking a power's own `actions` about nearly empty boards, so a new power needs nothing there. The board shows the position with all of them carried out (`seen`), while the game's own position stays in `state`. Each is checked against `legalActions` only when its turn has come, after the film of the opponent's move and a short pause. One that is illegal takes the rest with it. `GameScreen` needs `busy` while a request is on its way, or a premove played then would be lost.
 
 Popups use `src/components/Popup.tsx`, never the browser's own `confirm`. A draw offer and the promotion choice are not in it, because the board has to stay usable or in view.
 

@@ -25,6 +25,7 @@ export const CHANGELOG: ChangeDay[] = [
         rulesVersion: 5,
         text: "Trickster now trades places with one of your other pieces, at any distance, and nothing is lost. Before, it had to sacrifice the piece. It can’t trade with a pawn or the king. A player suggested this.",
       },
+      { kind: "Better", text: "Premoves show every tile the piece could go to, and the piece moves there on your board at once. You can line up several in a row. Right-click, or press Cancel, to take them back." },
       { kind: "New", text: "Premoves: line up your next move while your opponent is thinking, and it plays as soon as it’s your turn. If it isn’t legal by then, nothing happens. Works in online games and against the computer. A player suggested this." },
       { kind: "New", text: "Pick how hard the computer plays: Easy, Medium or Hard. Hard is the computer as it was before. A player suggested this." },
       { kind: "New", text: "Powers, captures and the end of a game have ink animations on the board. They also play when you step forward through old moves." },

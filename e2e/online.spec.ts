@@ -70,11 +70,22 @@ test("picks stay secret until both are locked in, even in network traffic", asyn
 
 test("a player cannot move the opponent's pieces or play out of turn", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
-  await black.expectRefused("e7", "e6");
-  await black.press("Cancel"); // that lined up a premove
+  // Out of turn it is only a premove, which the player alone sees
+  const waits = async (player: Board, opponent: Board, [from, to, pawn]: string[]) => {
+    await player.tap(from);
+    await player.tap(to);
+    await expect(player.page.getByTestId("premove")).toContainText("Premove set");
+    await player.page.waitForTimeout(500);
+    await opponent.expectPiece(from, pawn);
+    await opponent.expectEmpty(to);
+    await player.press("Cancel");
+    await player.expectPiece(from, pawn);
+  };
+  await waits(black, white, ["e7", "e6", "bP"]);
   await white.expectRefused("e7", "e6");
   await white.play("e2e4");
-  await white.expectRefused("d2", "d3");
+  await expect(black.headline()).toHaveText("Your turn");
+  await waits(white, black, ["d2", "d3", "wP"]);
 });
 
 test("moves arrive at once, without asking over and over", async ({ browser }) => {
