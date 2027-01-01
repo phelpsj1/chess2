@@ -113,6 +113,7 @@ function Stage({ view, busy, send }: StageProps) {
         )
       }
       next={you && <Rematch view={view} you={you} busy={busy} onAsk={() => send({ type: "rematch" })} />}
+      busy={busy}
       onAction={(action) => send({ type: "action", action, version: view.version })}
     >
       {!you && <p className="text-muted">You’re watching this game.</p>}

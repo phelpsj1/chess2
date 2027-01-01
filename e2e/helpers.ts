@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
 
 export type Army = [pawn: string, rook: string, knight: string, bishop: string, queen: string];
 export const PLAIN: Army = ["Lancer", "Bastion", "Ambusher", "Pastor", "Trickster"];
@@ -69,6 +69,27 @@ export async function startLocal(page: Page, white: Army = PLAIN, black: Army = 
   await page.getByRole("button", { name: "Start game" }).click();
   await expect(page.getByTestId("headline")).toHaveText("White to move");
   return new Board(page);
+}
+
+/** Two people in separate browsers. White creates the link and Black joins. */
+export async function twoPlayers(browser: Browser) {
+  const [white, black] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
+  await white.goto("./");
+  await white.getByText("White", { exact: true }).click();
+  await white.getByRole("button", { name: "Play a friend by link" }).click();
+  const link = await white.getByLabel("Send this link to your opponent").inputValue();
+  await black.goto(link);
+  await black.getByRole("button", { name: "Join game" }).click();
+  await expect(black.getByText("Black, draft your army")).toBeVisible();
+  return { white, black, link };
+}
+
+export async function startOnline(browser: Browser, whiteArmy = PLAIN, blackArmy = PLAIN) {
+  const { white, black, link } = await twoPlayers(browser);
+  await draft(white, whiteArmy);
+  await draft(black, blackArmy);
+  await Promise.all([white, black].map((p) => p.getByRole("button", { name: "Start game" }).click()));
+  return { white: new Board(white), black: new Board(black), link };
 }
 
 /** Lists every animation the open page starts from now on. */

@@ -14,14 +14,12 @@ import { COLOR_NAME, type Ended, endText, PIECE_NAME } from "./labels";
 import { MoveHistory } from "./MoveHistory";
 import { moveRecord } from "./moveRecord";
 import type { MarkColor } from "./marks";
+import { landing, movesBetween } from "./premove";
 import { useMarks } from "./useMarks";
+import { usePremove } from "./usePremove";
 import { useStartAtTop } from "./useStartAtTop";
 import { boardCode, boardPieces, PieceIcon } from "./PieceIcon";
 import { PromotionPicker } from "./PromotionPicker";
-
-/** Where a piece is dropped to play a move. For an Outrider's double jump, the second tile. */
-const landing = (action: Action): Square | null =>
-  action.type === "move" ? (action.then ?? action.to) : null;
 
 const isPromotion = (action: Action): action is MoveAction =>
   action.type === "move" && action.promotion !== undefined;
@@ -42,6 +40,8 @@ function touched(action: Action | null): Square[] {
 const fill = (color: string): string => `linear-gradient(${color}, ${color})`;
 const LAST = fill("rgb(214 178 54 / 0.35)");
 const SELECTED = fill("rgb(214 178 54 / 0.7)");
+/** A move lined up for the next turn, and the piece picked up for one. */
+const PREMOVE = fill("rgb(122 82 196 / 0.6)");
 const DANGER = fill("rgb(200 48 48 / 0.45)");
 const PICKABLE = fill("rgb(20 130 110 / 0.55)");
 const MOVE_DOT = "radial-gradient(circle, rgb(16 60 52 / 0.55) 21%, transparent 23%)";
@@ -69,6 +69,8 @@ interface Props {
   /** A finished game opened to look through, so nothing announces the result. */
   review?: boolean;
   onAction: (action: Action) => void;
+  /** A request is on its way, so an action now would be lost. */
+  busy?: boolean;
   /** Called when a film of the last move starts and ends. */
   onFilm?: (playing: boolean) => void;
   /** How the players ended the game themselves, outside the rules engine. */
@@ -81,7 +83,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function GameScreen({ state, viewer, computer, review, onAction, onFilm, ended, prompt, next, children }: Props) {
+export function GameScreen({ state, viewer, computer, review, onAction, busy, onFilm, ended, prompt, next, children }: Props) {
   useStartAtTop();
   const [chosen, setSelected] = useState<Square | null>(null);
   const [swapping, setSwapping] = useState(false);
@@ -106,7 +108,6 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
   const result = useMemo(() => getResult(state), [state]);
   const canAct =
     !past && result.status === "playing" && !ended && (viewer === "both" || viewer === state.turn);
-  const selected = canAct ? chosen : null;
   const over = result.status !== "playing" || !!ended;
   /** Blasts the winner may still set off to destroy the king. The result waits for one. */
   const finishers = useMemo(() => (ended || review ? [] : finishingBlasts(state)), [state, ended, review]);
@@ -116,6 +117,14 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
   const [resultPopup, setResultPopup] = useState<"waiting" | "open" | "closed">("waiting");
   const [feedbackAsked, setFeedbackAsked] = useState(0);
   const [inFilm, setInFilm] = useState(false);
+  const { premove, premoving, setPremove, cancelPremove } = usePremove({
+    state, viewer, open: !past && !over && !review, ready: !busy && !inFilm, onTurn: tryMove,
+  });
+  /** Whose pieces can be picked up now, to move them or to line up a move. */
+  const mover = canAct && !state.pending ? state.turn : premoving ? viewer : null;
+  const own = (square: Square) => mover !== null && state.board[square]?.color === mover;
+  // A piece picked up during the opponent's turn stays so in the next one, unless it was taken
+  const selected = chosen !== null && own(chosen) ? chosen : null;
   // The server can refuse the last move, or a new game can begin
   useEffect(() => () => setResultPopup("waiting"), [over]);
   useEffect(() => {
@@ -126,7 +135,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
   const [near, far]: Color[] = viewer === "b" ? ["b", "w"] : ["w", "b"];
   const { marks, preview, drawing, setDrawing, clear, handlers } = useMarks(shown, near);
   const drawn = preview !== null || marks.arrows.length > 0 || Object.keys(marks.tiles).length > 0;
-  useHoldRefresh(past || drawn || selected !== null || choices.length > 0 || unconfirmed !== null || inFilm);
+  useHoldRefresh(past || drawn || selected !== null || premove !== null || choices.length > 0 || unconfirmed !== null || inFilm);
 
   function select(square: Square | null) {
     setSelected(square);
@@ -147,7 +156,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
 
   /** Plays the move from one tile to another, or asks which one if there are several. */
   function tryMove(from: Square, to: Square, byDrop = false): boolean {
-    const matches = actions.filter((a) => a.type === "move" && a.from === from && landing(a) === to);
+    const matches = movesBetween(actions, from, to);
     if (matches.length === 1) {
       if (byDrop) dropped.current = matches[0];
       play(matches[0]);
@@ -156,6 +165,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
     if (matches.length > 1) {
       select(from);
       setChoices(matches);
+      setDrawing(false); // a premove can get here while marking the board
     }
     return false;
   }
@@ -164,11 +174,19 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
     clear();
     const finisher = canFinish && finishers.find((a) => a.type === "blast" && a.from === square);
     if (finisher) return play(finisher);
-    if (!canAct) return;
-    if (state.pending) {
+    if (canAct && state.pending) {
       const pick = actions.find((a) => a.type === "chooseReviveTile" && a.tile === square);
       if (pick) play(pick);
+      else cancelPremove();
       return;
+    }
+    if (premove) {
+      cancelPremove();
+      return select(own(square) && square !== premove.from ? square : null);
+    }
+    if (premoving && selected !== null) {
+      setPremove(selected, square);
+      return select(null);
     }
     if (swapping) {
       const swap = actions.find(
@@ -179,8 +197,7 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
       tryMove(selected, square);
       return;
     }
-    const own = state.board[square]?.color === state.turn;
-    select(own && square !== selected ? square : null);
+    select(own(square) && square !== selected ? square : null);
   }
 
   const landingTiles = new Set(
@@ -211,7 +228,8 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
   if (canFinish) paint(finishers.flatMap(touched), PICKABLE);
   if (swapping) paint(swaps, PICKABLE);
   if (unconfirmed?.type === "revive") paint(unconfirmed.bishops, PICKABLE);
-  if (selected !== null) paint([selected], SELECTED);
+  if (selected !== null) paint([selected], premoving ? PREMOVE : SELECTED);
+  if (premove) paint([premove.from, premove.to], PREMOVE);
   if (unconfirmed?.type === "blast") {
     paint(blastArea(unconfirmed.from, radiusOf(state, unconfirmed.from)!), DANGER);
   }
@@ -258,15 +276,20 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
               showAnimations: false, // MoveAnimation does it, because the board only guesses what moved
               allowDrawingArrows: false, // useMarks does it, so it works by touch and marks tiles too
               arrows,
-              canDragPiece: ({ square }) =>
-                square !== null && canAct && !state.pending &&
-                state.board[fromName(square)]?.color === state.turn,
+              canDragPiece: ({ square }) => square !== null && own(fromName(square)),
               onPieceDrag: ({ square }) => {
                 clear();
+                cancelPremove();
                 if (square) select(fromName(square));
               },
-              onPieceDrop: ({ sourceSquare, targetSquare }) =>
-                targetSquare !== null && tryMove(fromName(sourceSquare), fromName(targetSquare), true),
+              onPieceDrop: ({ sourceSquare, targetSquare }) => {
+                if (targetSquare === null) return false;
+                const [from, to] = [fromName(sourceSquare), fromName(targetSquare)];
+                if (!premoving) return tryMove(from, to, true);
+                setPremove(from, to);
+                if (from !== to) select(null);
+                return false; // the piece stays on its real tile
+              },
               onSquareClick: ({ square }) => clickSquare(fromName(square)),
             }}
           />
@@ -295,7 +318,23 @@ export function GameScreen({ state, viewer, computer, review, onAction, onFilm, 
           {/* Keeps presses from moving pieces or scrolling the page. */}
           {drawing && <div className="absolute inset-0 z-30 cursor-crosshair touch-none" />}
         </div>
-        <DeadPieces state={shown} color={near} />
+        {/* The premove line stands in for the dead pieces, so that nothing on the page moves. */}
+        <div className="relative">
+          <div className={premove ? "invisible" : undefined}><DeadPieces state={shown} color={near} /></div>
+          <div role="status" data-testid="premove" className="absolute inset-0 flex items-center gap-3 text-sm">
+            {premove && (
+              <>
+                <span>Premove set: {toName(premove.from)} to {toName(premove.to)}</span>
+                <button
+                  className="-my-3 cursor-pointer px-2 py-3 font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-accent"
+                  onClick={cancelPremove}
+                >
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       <aside className="contents">
