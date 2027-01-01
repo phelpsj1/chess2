@@ -2,6 +2,7 @@ import {
   type Action, applyAction, type GameState, legalActions, newGame, type PieceType, toName,
 } from "@/game";
 import { PIECE_NAME } from "./labels";
+import { landing } from "./premove";
 
 /** One line entry in the move list. */
 export interface Turn {
@@ -16,9 +17,6 @@ export interface MoveRecord {
   start: GameState;
   turns: Turn[];
 }
-
-/** Where a piece ends up on the board, ignoring an Ambusher's return. */
-const landing = (action: Action) => (action.type === "move" ? (action.then ?? action.to) : null);
 
 /** The starting tile, as much of it as is needed to tell which piece moved. */
 function origin(before: GameState, action: Action & { type: "move" }, captured: boolean): string {

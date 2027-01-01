@@ -1,27 +1,6 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { GAMES_PER_HOUR, isLimitOff } from "../src/server/limit";
-import { army, Board, draft, PLAIN, recordMotion } from "./helpers";
-
-/** Two people in separate browsers. White creates the link and Black joins. */
-async function twoPlayers(browser: Browser) {
-  const [white, black] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
-  await white.goto("./");
-  await white.getByText("White", { exact: true }).click();
-  await white.getByRole("button", { name: "Play a friend by link" }).click();
-  const link = await white.getByLabel("Send this link to your opponent").inputValue();
-  await black.goto(link);
-  await black.getByRole("button", { name: "Join game" }).click();
-  await expect(black.getByText("Black, draft your army")).toBeVisible();
-  return { white, black, link };
-}
-
-async function startOnline(browser: Browser, whiteArmy = PLAIN, blackArmy = PLAIN) {
-  const { white, black, link } = await twoPlayers(browser);
-  await draft(white, whiteArmy);
-  await draft(black, blackArmy);
-  await Promise.all([white, black].map((p) => p.getByRole("button", { name: "Start game" }).click()));
-  return { white: new Board(white), black: new Board(black), link };
-}
+import { army, Board, draft, PLAIN, recordMotion, startOnline, twoPlayers } from "./helpers";
 
 const resign = async (page: Page) => {
   await page.getByRole("button", { name: "Resign" }).click();
@@ -92,6 +71,7 @@ test("picks stay secret until both are locked in, even in network traffic", asyn
 test("a player cannot move the opponent's pieces or play out of turn", async ({ browser }) => {
   const { white, black } = await startOnline(browser);
   await black.expectRefused("e7", "e6");
+  await black.press("Cancel"); // that lined up a premove
   await white.expectRefused("e7", "e6");
   await white.play("e2e4");
   await white.expectRefused("d2", "d3");
